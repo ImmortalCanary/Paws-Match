@@ -52,7 +52,8 @@ paws_and_match/README.md          install order + short technical notes
 paws_and_match/01_grundlage/      DB, location model (bundesland/ort/bezirk + zone/distance functions),
                                   base tables, triggers, master data
 paws_and_match/02_profil_ergaenzungen/  profile extensions (9 tables + ALTER tier/interessent)
-paws_and_match/03_demo_daten/     organization directory + fictional demo data (100 animals, 20 adopters)
+paws_and_match/03_demo_daten/     organization directory + fictional demo data (116 animals, 20 adopters;
+                                  100 from the tested Phase 5 batch + 16 reptiles/fish added in P6-1)
 paws_and_match/04_matching/       views: matching_entscheidung, matching_kriterien,
                                   matching_score, matching_vorschlaege_alle, matching_vorschlaege
                                   (+ tables matching_kategorie, matching_gewichtung,
@@ -60,13 +61,15 @@ paws_and_match/04_matching/       views: matching_entscheidung, matching_kriteri
 paws_and_match/05_prozeduren/     one file per procedure, named after it: 01 sp_vorschlaege_fuer_interessent,
                                   02 sp_vorschlaege_fuer_tier, 03 sp_reservieren, 04 sp_reservierung_aufheben,
                                   05 sp_vermitteln, 06 sp_vermittlung_beenden, 07 sp_interessent_loeschen,
-                                  08 sp_tier_loeschen
+                                  08 sp_tier_loeschen, 09 sp_termin_status_setzen
 paws_and_match/06_ausgabe/        demo output for adopter 17 with suggestion status
 paws_and_match/07_tests/          self-asserting tests in build order: 01 location (62), 02 matching (56),
-                                  03 procedures (88)
+                                  03 procedures (114)
 ```
 
-Database objects after install: **36 tables, 7 views, 8 procedures, 5 functions, 10 triggers**.
+Database objects after install: **38 tables, 7 views, 9 procedures, 5 functions, 13 triggers**
+(core objects only; the optional `08_oberflaeche/01_benutzerkonten.sql` adds one more table,
+`benutzerkonto`, not counted here).
 
 ## 4. Matching pipeline (source of truth = SQL files)
 
@@ -131,7 +134,13 @@ must be confirmed by the adopter (`interessent_beduerfnis.bestaetigt = 1`), othe
   It locks tier then application (same order as `trg_bewerbung_pruefen`), checks employee
   belongs to the animal's location, adopter active, statuses; sets `vermittelt`, marks
   application `angenommen`, auto-rejects competing open applications with a note. It refuses
-  if the animal is reserved for a *different* application.
+  if the animal is reserved for a *different* application. Since P6-5a it additionally requires a
+  `termin` for the same application with `art IN ('gespraech', 'kennenlernen')` and
+  `status = 'bestaetigt'` (target flow: application -> review -> appointment proposal ->
+  conversation/meet-and-greet -> decision -> placement; status changes go through
+  `sp_termin_status_setzen`). Since P6-7b it also idempotently inserts exactly one
+  `nachkontrolle` appointment (`termin.zeitpunkt` = placement date +
+  `einstellung.nachkontrolle_tage`, default 365) and one `benachrichtigung` row for the adopter.
 - Applications only for available animals and active adopters (`trg_bewerbung_pruefen`).
 - `tier.status = 'reserviert'` requires `reserviert_fuer_bewerbung_id` (CHECK
   `ck_tier_reservierung`) and that application must belong to this animal and still be running
@@ -152,12 +161,25 @@ must be confirmed by the adopter (`interessent_beduerfnis.bestaetigt = 1`), othe
   `'anonymisiert'` (history kept, personal data nulled, open applications withdrawn).
 - Weights: one row per `matching_kategorie` entry (currently 11), each > 0, sum = 100
   (checked in views and procedures). `matching_einstellung` must contain key `mindestscore`.
+- `einstellung` (generic `schluessel`/`wert`/`beschreibung`, like `matching_einstellung` but
+  `wert INT` and no 0-100 range, since values here are plain counts such as days) must contain
+  key `nachkontrolle_tage` (default 365) - read by `sp_vermitteln` for the automatic follow-up
+  appointment (see above).
+- `benachrichtigung` is an append-only event log for adopters (AP15), not a status mirror: each
+  row is one already-worded German sentence (`nachricht`), written once by the triggering
+  procedure/trigger (`sp_vermitteln`, `trg_bewerbung_benachrichtigen`,
+  `trg_termin_benachrichtigen`, ...), optionally tied to a `bewerbung_id`. Idempotency is the
+  writer's responsibility (the surrounding business-rule/state-machine check already prevents a
+  second write), not enforced by a schema constraint.
 
 ## 6. Tests and their expectations
 
 - [01_orts_tests.sql](../paws_and_match/07_tests/01_orts_tests.sql) (62 tests),
   [02_matching_tests.sql](../paws_and_match/07_tests/02_matching_tests.sql) (56 tests) and
-  [03_prozedur_tests.sql](../paws_and_match/07_tests/03_prozedur_tests.sql) (88 tests).
+  [03_prozedur_tests.sql](../paws_and_match/07_tests/03_prozedur_tests.sql) (114 tests, up from 88
+  after P6-5/P6-7: reservation/placement flow changes, `sp_termin_status_setzen`,
+  `sp_vermitteln`'s new appointment precondition, automatic follow-up appointment and
+  notifications).
 - Pattern: results go into a `TEMPORARY ... ENGINE = MEMORY` table (survives `ROLLBACK`);
   scenario changes run in `START TRANSACTION ... ROLLBACK`; expected errors are captured by
   helper `test_erwarte_fehler(name, sql, message_substring)` via `PREPARE/EXECUTE` and a
@@ -313,17 +335,63 @@ and `kinder`).
   post-reservation `6,11`) will need to be recomputed against a real install; this is an expected
   result of a larger, more realistic dataset, not a matching regression (see section 6).
 
+## 8d. Change log (2026-11-28): breed-catalogue merge fix, reptiles/fish, appointment flow, follow-ups, notifications
+
+Follows the new, separate brief `context/CLAUDE_CODE_PRIORITAETEN.md herunterladen.md` (AP1-16);
+see that file and `team/tasks.md` phase "P6" for the full scope. DB-relevant changes only:
+
+- `tier_rasse` extended with reptile/fish entries (IDs 51-54/55-58, after the existing 50-row
+  catalogue from 8c) - `tierart` now has two previously-unused types (`Reptil`/`Fisch`) with demo
+  animals. `tier.rasse_id` is now `NOT NULL` (was nullable); every animal, including IDs 1-20, has
+  a catalogue-matching breed.
+- `gesundheitsmerkmal` gained `gilt_fuer_tierart_id` (nullable FK to `tierart`; NULL = shown for
+  every type, as before) plus two reptile/fish-only entries (`Haeutungsprobleme`,
+  `Wasserqualitaet-Empfindlichkeit`) - display-only grouping for the UI, no matching-relevance
+  change (`belastend` from 8a/earlier is unaffected).
+- `tier.status` gained `'verstorben'`, distinct from `'nicht_vermittelbar'` (pre-placement hold) and
+  `'geloescht'` (administrative archive): `sp_vermittlung_beenden` sets it on `beendigungsgrund =
+  'verstorben'`. `matching_vorschlaege`'s existing `status = 'verfuegbar'` filter excludes it from
+  matching/discovery automatically, no view change needed.
+- `03_demo_daten/01_demo_profile.sql` grew from 100 to 116 animals (IDs 101-116: 8 reptiles, 8
+  fish, spread across existing locations). **Merge-fix:** after merging this phase with the
+  already-tested `feature/sql-tests-update` branch, 16 of the original 20 "Bestand" animals (IDs
+  2-20, those using a generic/"Mischling" breed) still pointed at breed IDs from an earlier,
+  smaller 27-row catalogue draft and no longer matched their own `tierart_id` under the merged
+  58-row catalogue, which `fk_tier_rasse` (a composite FK) silently allowed to slip through this
+  specific session's edits until a real install caught it (`ERROR 1452`). Fixed by repointing
+  those 16 rows at the correct species-specific catalogue entries - a data-only fix, not a
+  schema/formula change. A related install-only issue was hit while making the *new* IDs 21-100
+  batch (from the merged branch, which fills `rasse_id` via `UPDATE` *after* the `INSERT`) compatible
+  with the now-`NOT NULL` column: MySQL refuses a plain `MODIFY COLUMN` that changes nullability
+  on a column covered by a composite FK (`ERROR 1832`) regardless of `ALGORITHM`; worked around
+  with `DROP FOREIGN KEY` / `MODIFY COLUMN` / `ADD CONSTRAINT` bracketing just that one block.
+- `termin` gained `status ENUM('vorgeschlagen', 'bestaetigt', 'abgesagt', 'storniert')` (default
+  `vorgeschlagen`) and a new procedure `sp_termin_status_setzen` (09) drives its transitions.
+  `sp_vermitteln` now additionally requires a `bestaetigt` `gespraech`/`kennenlernen` appointment
+  for the same application before it will place the animal (see section 5).
+- New table `einstellung` (generic key/value settings, modelled on `matching_einstellung` but
+  `wert INT` and no 0-100 range) with `nachkontrolle_tage = 365`; `sp_vermitteln` reads it to
+  create exactly one `nachkontrolle` appointment per placement.
+- New table `benachrichtigung` (append-only adopter notification log, not a status mirror) written
+  by `sp_vermitteln` and the new triggers `trg_bewerbung_benachrichtigen` /
+  `trg_termin_benachrichtigen`; see section 5 for the schema and idempotency note.
+- `tier.reserviert_fuer_bewerbung_id` (+ `ck_tier_reservierung`) is new: `sp_reservieren`/
+  `sp_reservierung_aufheben` (03/04, replacing the old combined `sp_vermitteln`-only reservation
+  behaviour) and `trg_tier_reservierung` enforce that `reserviert` always names the application
+  holding it.
+- Object counts and `03_prozedur_tests.sql`'s test count were updated in sections 3 and 6
+  accordingly (38 tables / 9 procedures / 13 triggers; 114 procedure tests).
+
 ## 9. Known gaps / ideas (not implemented, ask before doing)
 
-- Stored but not used by matching: `tier_rasse` (50 catalogue rows since Phase 5, seeded on all
-  100 demo animals, purely descriptive), `interessent.erfahrung` (general experience),
+- Stored but not used by matching: `tier_rasse` (58 catalogue rows since 8c/8d, seeded on all
+  116 demo animals, purely descriptive), `interessent.erfahrung` (general experience),
   `wohnform_id`, `haushaltsgroesse`, `foto_url`, `gewicht_kg`. For `tier_rasse`/`wohnform`/
   `haushaltsgroesse` this is a decision, not an oversight (see 8a).
 - Garden and stairs are only hard criteria (no score contribution).
 - `matching_einstellung` holds only `mindestscore`; other magic numbers (the 0.5 reserve base,
   the 8 h reference in `Alltagsrhythmus`, the Levenshtein thresholds) are still in the SQL.
 - `sp_reservieren` does not expire reservations; nothing releases a stale `reserviert`.
-- `termin` does not check that the employee works at the animal's location.
 - Compatibility with MySQL 8.0.16-8.3 not tested (only 8.4.13).
 - Performance: views CROSS JOIN all animals x adopters – fine for demo size, not for large data.
 - The Berlin/Brandenburg organization directory remains a research snapshot marked `zu_pruefen`;
