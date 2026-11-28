@@ -25,7 +25,7 @@ ADMINKONTO = {
 }
 
 OEFFENTLICHE_SEITEN = ["start", "galerie", "anmelden", "fragebogen", "tierdetail"]
-INTERESSENTENSEITEN = ["matches", "fragebogen", "meine_bewerbungen"]
+INTERESSENTENSEITEN = ["matches", "fragebogen", "meine_bewerbungen", "merkliste"]
 INTERNE_SEITEN = ["mitarbeiter_uebersicht", "mitarbeiter_tiere", "mitarbeiter_prozess"]
 ADMINSEITEN = ["admin_matching", "admin_auswertung", "admin_konten"]
 
@@ -112,7 +112,7 @@ def test_startseite_zeigt_konzept_und_kennzahlen() -> None:
     _ohne_fehler(test, "start")
     beschriftungen = [m.label for m in test.metric]
     assert "Tiere warten" in beschriftungen
-    assert any("Perfect Match" in b.label for b in test.button)
+    assert any("passendes Match" in b.label for b in test.button)
     inhalt = " ".join(m.value for m in test.markdown)
     assert "Straße" in inhalt, "Das Konzept (Problem) soll auf der Startseite stehen"
 

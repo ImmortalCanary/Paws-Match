@@ -23,10 +23,11 @@ Die Skripte muessen genau in dieser Reihenfolge und in **einer** Sitzung laufen
 16. `paws_and_match/05_prozeduren/06_vermittlung_beenden.sql`
 17. `paws_and_match/05_prozeduren/07_interessent_loeschen.sql`
 18. `paws_and_match/05_prozeduren/08_tier_loeschen.sql`
-19. `paws_and_match/06_ausgabe/01_matching_ausgabe.sql`
-20. `paws_and_match/07_tests/01_orts_tests.sql`
-21. `paws_and_match/07_tests/02_matching_tests.sql`
-22. `paws_and_match/07_tests/03_prozedur_tests.sql`
+19. `paws_and_match/05_prozeduren/09_termin_status_setzen.sql`
+20. `paws_and_match/06_ausgabe/01_matching_ausgabe.sql`
+21. `paws_and_match/07_tests/01_orts_tests.sql`
+22. `paws_and_match/07_tests/02_matching_tests.sql`
+23. `paws_and_match/07_tests/03_prozedur_tests.sql`
 
 ## Gut zu wissen
 
@@ -108,21 +109,34 @@ Die Skripte muessen genau in dieser Reihenfolge und in **einer** Sitzung laufen
 ## Reservieren, Vermitteln, Beenden und Loeschen
 
 - `sp_reservieren(bewerbung, mitarbeiter)` setzt das Tier auf `reserviert` und merkt sich in
-  `tier.reserviert_fuer_bewerbung_id`, fuer welche Bewerbung. Die Bewerbung geht auf
-  `in_pruefung`. Ein `ck_tier_reservierung` und der Trigger `trg_tier_reservierung` sorgen
-  dafuer, dass `reserviert` ohne laufende Bewerbung fuer genau dieses Tier gar nicht erst
-  gespeichert werden kann.
-- `sp_reservierung_aufheben(tier, mitarbeiter)` gibt das Tier wieder frei.
+  `tier.reserviert_fuer_bewerbung_id`, fuer welche Bewerbung; eine offene Bewerbung geht dabei
+  automatisch auf `in_pruefung`. Ein `ck_tier_reservierung` und der Trigger `trg_tier_reservierung`
+  sorgen dafuer, dass `reserviert` ohne laufende Bewerbung fuer genau dieses Tier gar nicht erst
+  gespeichert werden kann. Mehrfachaufruf fuer dieselbe Bewerbung ist unkritisch.
+- `sp_reservierung_aufheben(tier, mitarbeiter)` gibt das Tier wieder frei (`verfuegbar`).
 - `sp_vermitteln(bewerbung, mitarbeiter)` prueft Standort, aktives Profil und Status,
   vermittelt alles in einer Transaktion und lehnt andere offene Bewerbungen fuer das Tier ab.
   Ist das Tier schon fuer eine andere Bewerbung reserviert, bricht die Prozedur ab.
   Direkt in `vermittlung` schreiben oder sich auf ein nicht verfuegbares Tier bewerben
-  verhindern Trigger.
-- `sp_vermittlung_beenden(vermittlung, mitarbeiter, grund, notiz)` traegt `beendet_am` und
-  den Grund (`rueckgabe`, `verstorben`, `sonstiges`) nach. Nach einer Rueckgabe ist das Tier
-  wieder `verfuegbar`, sonst `nicht_vermittelbar`. Danach kann es erneut vermittelt werden,
-  die alte Vermittlung bleibt als Historie stehen. Von Hand beenden oder eine beendete
-  Vermittlung wieder oeffnen verhindert `trg_vermittlung_beenden_pruefen`.
+  verhindern Trigger. Funktioniert unabhaengig davon, ob vorher reserviert wurde. Seit der
+  Produkt-Owner-Entscheidung vom 2026-11-28 (Zielflow Bewerbung -> Pruefung -> Terminvorschlag ->
+  Gespraech/Kennenlernen -> Entscheidung -> Vermittlung) verlangt sie zusaetzlich einen
+  `termin` mit `art IN ('gespraech', 'kennenlernen')` und `status = 'bestaetigt'` fuer dieselbe
+  Bewerbung.
+- `sp_termin_status_setzen(termin, neuer_status, mitarbeiter, interessent)` aendert
+  `termin.status` (`vorgeschlagen` -> `bestaetigt`/`abgesagt`/`storniert`, `bestaetigt` ->
+  `abgesagt`/`storniert`; `abgesagt`/`storniert` sind Endzustaende). Genau einer von
+  `mitarbeiter`/`interessent` wird uebergeben (der andere `NULL`) und muss zur Bewerbung
+  dieses Termins gehoeren. Einen Termin vorschlagen braucht keine eigene Prozedur: das normale
+  `INSERT INTO termin` setzt `status` automatisch auf `vorgeschlagen`, `trg_termin_pruefen`
+  sichert den Standort ab.
+- `sp_vermittlung_beenden(vermittlung, mitarbeiter, grund, notiz)` traegt `beendet_am` und den
+  Grund (`rueckgabe`, `verstorben`, `sonstiges`) nach. Nach einer Rueckgabe ist das Tier wieder
+  `verfuegbar`; stirbt es (`verstorben`), bekommt es den eigenen Tierstatus `verstorben` (nicht
+  `nicht_vermittelbar`), damit es dauerhaft von Matching/Entdecken ausgeschlossen bleibt, ohne mit
+  "vor der Vermittlung gesperrt" verwechselt zu werden (AP16); bei `sonstiges` wird es
+  `nicht_vermittelbar`. Die alte Vermittlung bleibt in jedem Fall als Historie stehen. Von Hand
+  beenden oder eine beendete Vermittlung wieder oeffnen verhindert `trg_vermittlung_beenden_pruefen`.
 - `sp_interessent_loeschen(id, @ergebnis)`: ohne Bewerbungen wird das Profil geloescht
   (Wuensche usw. per Cascade), mit Bewerbungen werden nur die persoenlichen Daten entfernt
   und offene Bewerbungen zurueckgezogen.

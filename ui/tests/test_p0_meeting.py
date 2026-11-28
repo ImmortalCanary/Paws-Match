@@ -24,14 +24,18 @@ import queries
 
 
 def _tierdaten(name: str, standort_id: int) -> dict:
-    # geburt_geschaetzt/geschlecht/status sind NOT NULL ohne Default-Uebernahme bei explizitem
-    # NULL - tier_speichern() fuegt immer alle TIER_SPALTEN ein, also muessen diese gesetzt sein.
+    # geburt_geschaetzt/geschlecht/status/rasse_id sind NOT NULL ohne Default-Uebernahme bei
+    # explizitem NULL - tier_speichern() fuegt immer alle TIER_SPALTEN ein, also muessen diese
+    # gesetzt sein. rasse_id=1 ist "Mischling" fuer tierart_id=1 (Hund, siehe tier_rasse-Katalog
+    # in 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql), seit dem P6-Merge Pflichtfeld
+    # (fk_tier_rasse NOT NULL).
     return {
         "standort_id": standort_id,
         "tierart_id": 1,
         "name": name,
         "geburt_geschaetzt": 0,
         "geschlecht": "unbekannt",
+        "rasse_id": 1,
     }
 
 

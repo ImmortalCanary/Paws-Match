@@ -66,15 +66,22 @@ CSS = """
 .pm-foto-leer {
     width: 100%; height: 170px; border-radius: 12px; margin-bottom: .6rem;
     background: #EDE7D8; display: flex; align-items: center; justify-content: center;
-    font-size: 3rem;
 }
+.pm-foto-leer svg { width: 44px; height: 44px; fill: #9C9484; }
 </style>
 """
 
-TIERART_SYMBOL = {
-    "Hund": "🐕", "Katze": "🐈", "Kaninchen": "🐇", "Meerschweinchen": "🐹",
-    "Vogel": "🐦", "Reptil": "🦎", "Fisch": "🐠",
-}
+# Klassisches Platzhalter-Symbol (Pfotenabdruck als Inline-SVG, kein Emoji) fuer Tiere ohne
+# hinterlegtes Foto. Bewusst ein einziges, tierartunabhaengiges Symbol statt einer Emoji-Tabelle
+# je Tierart (AP1, Meeting-Vorgabe "alle Emojis entfernen") - die Tierart selbst steht bereits
+# als Text in tier_merkmale() daneben, es geht keine Information verloren.
+_PFOTEN_SVG = (
+    '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<circle cx="4.5" cy="9.5" r="2.2"/><circle cx="9.3" cy="6.2" r="2.2"/>'
+    '<circle cx="14.7" cy="6.2" r="2.2"/><circle cx="19.5" cy="9.5" r="2.2"/>'
+    '<path d="M12 11.2c-3.4 0-7 2.6-7 5.9 0 1.9 1.6 3.1 3.5 2.5 1.1-.3 2.2-.7 3.5-.7'
+    's2.4.4 3.5.7c1.9.6 3.5-.6 3.5-2.5 0-3.3-3.6-5.9-7-5.9z"/></svg>'
+)
 
 # Bekannte Bildendungen fuer die Plausibilitaetspruefung von foto_url (siehe
 # foto_url_gueltig). Reine UI-Vorsichtsmassnahme gegen gespeicherten XSS - keine Fachregel.
@@ -122,7 +129,9 @@ def stil_laden() -> None:
 
 
 def symbol(tierart: str | None) -> str:
-    return TIERART_SYMBOL.get(tierart or "", "🐾")
+    """Platzhalter-Symbol fuer ein Tier ohne Foto (tierartunabhaengig, siehe _PFOTEN_SVG)."""
+    del tierart  # Parameter bewusst beibehalten (Aufrufstelle uebergibt die Tierart weiterhin).
+    return _PFOTEN_SVG
 
 
 def score_klasse(wert: float | None) -> str:
@@ -173,9 +182,9 @@ def tier_merkmale(zeile: dict[str, Any]) -> str:
 def gruende_anzeigen(zeile: dict[str, Any]) -> None:
     """Ausschlussgruende und offene Pruefungen im Klartext."""
     for grund in labels.gruende_als_liste(zeile.get("ausschlussgruende")):
-        st.markdown(f"🔴 {grund}")
+        st.markdown(f":material/cancel: {grund}")
     for grund in labels.gruende_als_liste(zeile.get("offene_pruefungen")):
-        st.markdown(f"🟡 {grund}")
+        st.markdown(f":material/help: {grund}")
 
 
 def kriterien_anzeigen(zeilen: Sequence[dict[str, Any]]) -> None:
@@ -258,9 +267,9 @@ def notiz_anzeigen(notiz: str | None, eigene_vorsilbe: str = "Notiz") -> None:
     system_hinweise = [t for t in teile if ist_system(t)]
     eigene = [t for t in teile if not ist_system(t)]
     if eigene:
-        st.caption(f"💬 {eigene_vorsilbe}: {labels.mit_umlauten(' '.join(eigene))}")
+        st.caption(f":material/chat_bubble: {eigene_vorsilbe}: {labels.mit_umlauten(' '.join(eigene))}")
     for hinweis in system_hinweise:
-        st.caption(f"⚙️ {labels.mit_umlauten(hinweis)}")
+        st.caption(f":material/settings: {labels.mit_umlauten(hinweis)}")
 
 
 def tabelle(zeilen: Sequence[dict[str, Any]], spalten: Sequence[str] | None = None) -> None:
@@ -306,17 +315,20 @@ def fehler_anzeigen(fehler: Exception) -> None:
 _FLASH_SCHLUESSEL = "_flash_global"
 
 
-def flash_setzen(text: str) -> None:
-    """Eine Erfolgsmeldung fuer den naechsten Durchlauf merken.
+def flash_setzen(text: str, art: str = "erfolg") -> None:
+    """Eine Melung fuer den naechsten Durchlauf merken.
 
-    st.success() unmittelbar vor st.rerun() bzw. vor einem Seitenwechsel (zur_seite,
-    st.switch_page) wuerde nie sichtbar gerendert - der Rerun bricht den aktuellen Durchlauf
-    sofort ab. Dieses Muster stammt urspruenglich aus mitarbeiter_tiere.py (dort seitenlokal);
-    hier seitenuebergreifend, weil z. B. das Profilformular nach dem Speichern auf eine andere
-    Seite wechselt. app.py liest die Meldung einmalig aus (siehe flash_zeigen) und zeigt sie
-    an, bevor die Zielseite aufgebaut wird.
+    st.success()/st.warning() unmittelbar vor st.rerun() bzw. vor einem Seitenwechsel
+    (zur_seite, st.switch_page) wuerde nie sichtbar gerendert - der Rerun bricht den aktuellen
+    Durchlauf sofort ab. Dieses Muster stammt urspruenglich aus mitarbeiter_tiere.py (dort
+    seitenlokal); hier seitenuebergreifend, weil z. B. das Profilformular nach dem Speichern auf
+    eine andere Seite wechselt. app.py liest die Meldung einmalig aus (siehe flash_zeigen) und
+    zeigt sie an, bevor die Zielseite aufgebaut wird.
+
+    `art`: "erfolg" (Standard, gruen) oder "warnung" (z. B. automatische Abmeldung nach
+    Inaktivitaet, AP10) - Farbe ist hier nur begleitend, der Text sagt immer, was passiert ist.
     """
-    st.session_state[_FLASH_SCHLUESSEL] = text
+    st.session_state[_FLASH_SCHLUESSEL] = (text, art)
 
 
 def flash_zeigen() -> None:
@@ -324,8 +336,13 @@ def flash_zeigen() -> None:
 
     Wird von app.py vor jedem Seitenaufbau aufgerufen - nicht von den einzelnen Seiten.
     """
-    text = st.session_state.pop(_FLASH_SCHLUESSEL, None)
-    if text:
+    eintrag = st.session_state.pop(_FLASH_SCHLUESSEL, None)
+    if not eintrag:
+        return
+    text, art = eintrag
+    if art == "warnung":
+        st.warning(text)
+    else:
         st.success(text)
 
 

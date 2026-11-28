@@ -14,6 +14,7 @@ TIERSTATUS = {
     "reserviert": "Reserviert",
     "vermittelt": "Vermittelt",
     "nicht_vermittelbar": "Nicht vermittelbar",
+    "verstorben": "Verstorben",
     "geloescht": "Archiviert",
 }
 
@@ -23,10 +24,12 @@ EIGNUNG = {
     "ausgeschlossen": "Ausgeschlossen",
 }
 
+# Klassische Material-Icons statt Ampel-Emojis (AP1) - immer zusammen mit dem Textlabel aus
+# EIGNUNG angezeigt, Farbe/Symbol ist nie die einzige Statusinformation.
 EIGNUNG_AMPEL = {
-    "geeignet": "🟢",
-    "pruefung_offen": "🟡",
-    "ausgeschlossen": "🔴",
+    "geeignet": ":material/check_circle:",
+    "pruefung_offen": ":material/help:",
+    "ausgeschlossen": ":material/cancel:",
 }
 
 BEWERBUNGSSTATUS = {
@@ -41,6 +44,14 @@ TERMINART = {
     "gespraech": "Gespräch",
     "kennenlernen": "Kennenlernen",
     "nachkontrolle": "Nachkontrolle",
+}
+
+# P6-5: Terminvorschlag/-bestaetigung (termin.status, siehe 01_grundlage/03_tabellen_anlegen.sql).
+TERMINSTATUS = {
+    "vorgeschlagen": "Vorgeschlagen",
+    "bestaetigt": "Bestätigt",
+    "abgesagt": "Abgesagt",
+    "storniert": "Storniert",
 }
 
 BEENDIGUNGSGRUND = {
@@ -237,6 +248,18 @@ _WOERTER = {
     "zurueck": "zurück",
     "zurueckgezogen": "zurückgezogen",
     "zusaetzlich": "zusätzlich",
+    # Neue gesundheitsmerkmal-Eintraege (AP6, p6-db: "Haeutungsprobleme" fuer Reptil,
+    # "Wasserqualitaet-Empfindlichkeit" fuer Fisch, inkl. Beschreibungstexte) - von QA per
+    # test_umlaute.py::test_katalogtexte_ohne_ascii_umlaut_reste gefunden.
+    "haeutungsprobleme": "Häutungsprobleme",
+    "haeutungszyklus": "Häutungszyklus",
+    "beckengroesse": "Beckengröße",
+    "wasserqualitaet": "Wasserqualität",
+    # Neue SIGNAL-Texte aus 05_prozeduren/09_termin_status_setzen.sql bzw. dem um die
+    # Termin-Vorbedingung erweiterten sp_vermitteln (P6-5a) - von QA per
+    # test_umlaute.py::test_signal_meldungen_ohne_ascii_umlaut_reste gefunden.
+    "gespraechs": "Gesprächs",
+    "ungueltiger": "Ungültiger",
 }
 
 _MUSTER = re.compile(r"\b(" + "|".join(sorted(_WOERTER, key=len, reverse=True)) + r")\b", re.IGNORECASE)

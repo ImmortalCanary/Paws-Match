@@ -13,6 +13,7 @@ SELECT
         WHEN v.tier_id IS NOT NULL THEN 'Als Vorschlag anzeigen'
         WHEN s.eignung = 'ausgeschlossen' THEN 'Kein Vorschlag: Ausschlusskriterium'
         WHEN s.eignung = 'pruefung_offen' THEN 'Kein Vorschlag: Angaben pruefen'
+        WHEN s.tierstatus = 'verstorben' THEN 'Kein Vorschlag: Tier ist verstorben'
         WHEN s.tier_verfuegbar = 0 THEN 'Kein Vorschlag: Tier nicht verfuegbar'
         WHEN s.interessent_aktiv = 0 THEN 'Kein Vorschlag: Interessentenprofil inaktiv'
         WHEN s.gewichtung_vollstaendig = 0 THEN 'Kein Vorschlag: Gewichtung unvollstaendig'

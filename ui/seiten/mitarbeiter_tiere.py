@@ -42,7 +42,8 @@ def zeige() -> None:
 
 def _liste(standort_id: int | None) -> None:
     status = st.selectbox(
-        "Status", [None, "verfuegbar", "reserviert", "vermittelt", "nicht_vermittelbar"],
+        "Status",
+        [None, "verfuegbar", "reserviert", "vermittelt", "nicht_vermittelbar", "verstorben"],
         format_func=lambda w: "Alle" if w is None else labels.TIERSTATUS[w],
     )
     try:
@@ -143,8 +144,8 @@ def _detail(tier_id: int) -> None:
         st.write(
             "Ohne vorhandene Bewerbungshistorie wird das Tier vollständig gelöscht. Gab es "
             "schon mindestens eine Bewerbung, wird es stattdessen archiviert und bleibt in "
-            "der Vorgeschichte beim Tierheim erhalten – ein Hard-Delete ist dann nicht "
-            "möglich."
+            "der Vorgeschichte beim Tierheim erhalten – eine vollständige Löschung ist dann "
+            "nicht mehr möglich."
         )
         sicher = st.checkbox(
             "Ich bin sicher, dass dieses Tier gelöscht werden soll.",
@@ -195,11 +196,20 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
         standorte = queries.standorte()
         charakterzuege = queries.charakterzuege()
         beduerfnisse = queries.beduerfnisse()
+        # Tierartspezifisch gefiltert (AP6): wie bei der Rasse oben wirkt eine Aenderung der
+        # Tierart im selben Formular erst nach dem Speichern (Streamlit-Formulare werten alle
+        # Felder erst beim Absenden aus) - die Liste richtet sich deshalb nach der zuletzt
+        # gespeicherten/vorausgewaehlten Tierart, nicht nach einer Live-Auswahl.
+        gesundheitsmerkmale = queries.gesundheitsmerkmale(rohdaten.get("tierart_id"))
         tier_charakter_ids = (
             [e["id"] for e in queries.tier_charakter(tier_id)] if tier_id else []
         )
         tier_beduerfnis_ids = (
             [e["id"] for e in queries.tier_beduerfnisse(tier_id)] if tier_id else []
+        )
+        tier_gesundheit_ids = (
+            [e["id"] for e in queries.tier_gesundheit(tier_id) if e["bestaetigt"]]
+            if tier_id else []
         )
     except db.DatenbankFehler as fehler:
         bausteine.fehler_anzeigen(fehler)
@@ -208,7 +218,7 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
     daten: dict[str, Any] = {}
 
     with st.form(f"tier_{tier_id or 'neu'}"):
-        reiter = st.tabs(["Steckbrief", "Anforderungen", "Charakter & Bedürfnisse"])
+        reiter = st.tabs(["Steckbrief", "Anforderungen", "Charakter & Bedürfnisse", "Gesundheit"])
 
         with reiter[0]:
             spalte_a, spalte_b = st.columns(2)
@@ -218,8 +228,11 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
                     "Tierart", tierarten, rohdaten.get("tierart_id"), leer_text="Bitte wählen")
                 # Alle Rassen mit Tierart davor: die Auswahl oben wirkt erst nach dem
                 # Speichern, und die Datenbank prueft ohnehin, dass beides zusammenpasst.
+                # Pflichtfeld (AP7, tier.rasse_id ist NOT NULL) - "Mischling"/"unbekannte Art"
+                # steht als Katalogeintrag je Tierart zur Verfuegung, wenn keine genaue Rasse
+                # bekannt ist; es gibt also immer eine fachlich passende Auswahl.
                 daten["rasse_id"] = formulare.auswahl(
-                    "Rasse", alle_rassen, rohdaten.get("rasse_id"))
+                    "Rasse", alle_rassen, rohdaten.get("rasse_id"), leer_text="Bitte wählen")
                 daten["groesse_id"] = formulare.auswahl(
                     "Größe", groessen, rohdaten.get("groesse_id"))
                 daten["pflegeaufwand_id"] = formulare.auswahl(
@@ -314,6 +327,16 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
                 key=f"be_{tier_id}",
                 hilfe="Diese Bedürfnisse müssen Interessenten ausdrücklich bestätigen.")
 
+        with reiter[3]:
+            st.caption(
+                "Nur Merkmale, die zur gewählten Tierart passen, stehen hier zur Auswahl "
+                "(allgemeine Merkmale wie Medikamentengabe gelten für jede Tierart)."
+            )
+            gesundheit_ids = formulare.mehrfachauswahl(
+                "Bestätigte Gesundheitsmerkmale", gesundheitsmerkmale, tier_gesundheit_ids,
+                key=f"ge_{tier_id}",
+                hilfe="Was hier ausgewählt ist, gilt als vom Tierheim bestätigt zutreffend.")
+
         gespeichert = st.form_submit_button(
             "Änderungen speichern" if tier_id else "Tier aufnehmen", type="primary")
 
@@ -321,6 +344,12 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
         return
     if not daten["name"].strip() or not daten["tierart_id"] or not daten["standort_id"]:
         st.error("Name, Tierart und Standort werden gebraucht.")
+        return
+    if not daten["rasse_id"]:
+        st.error(
+            "Bitte eine Rasse auswählen – ist sie unbekannt, bitte „Mischling“ bzw. "
+            "„unbekannte Art“ der jeweiligen Tierart wählen."
+        )
         return
     # Clientseitige Vorwegnahme von ck_tier_tagesstunden (analog fragebogen.py) - erspart
     # eine Runde zur Datenbank, wenn beides zusammen schon offensichtlich zu viel ist.
@@ -351,6 +380,7 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
             neue_id = queries.tier_speichern(
                 daten, charakter_ids, beduerfnis_ids, tier_id,
                 mitarbeiter_id=mitarbeiter_id, ist_admin=ist_admin, anlage_token=anlage_token,
+                gesundheit_ids=gesundheit_ids,
             )
     except db.DatenbankFehler as fehler:
         bausteine.fehler_anzeigen(fehler)

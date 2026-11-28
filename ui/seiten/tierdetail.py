@@ -29,7 +29,7 @@ def zeige() -> None:
         st.warning("Dieses Tier gibt es nicht (mehr).")
         return
 
-    if st.button("← Zurück"):
+    if st.button("Zurück", icon=":material/arrow_back:"):
         st.session_state.pop("detail_tier_id", None)
         st.rerun()
 
@@ -96,10 +96,10 @@ def zeige() -> None:
     links, rechts = st.columns(2)
     with links:
         if gemerkt:
-            if st.button("Gemerkt ✓", use_container_width=True):
+            if st.button("Gemerkt", icon=":material/bookmark:", use_container_width=True):
                 queries.merken_entfernen(profil_id, tier_id)
                 st.rerun()
-        elif st.button("Merken", use_container_width=True):
+        elif st.button("Merken", icon=":material/bookmark_border:", use_container_width=True):
             queries.merken(profil_id, tier_id)
             st.rerun()
     with rechts:

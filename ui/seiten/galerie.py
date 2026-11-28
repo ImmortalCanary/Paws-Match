@@ -21,20 +21,16 @@ def zeige() -> None:
     )
 
     try:
-        f1, f2, f3, f4 = st.columns(4)
+        f1, f2 = st.columns(2)
         with f1:
             tierart_id = _auswahl("Tierart", queries.tierarten())
         with f2:
             groesse_id = _auswahl("Größe", queries.groessen())
-        with f3:
-            bezirk_id = _auswahl(
-                "Bezirk", queries.bezirke(), idfeld="bezirk_id", namensfeld="bezirk")
-        with f4:
-            standort_id = _auswahl("Standort", queries.standorte())
 
+        # Bezirk/Standort sind hier bewusst keine Filteroptionen mehr (AP3, Meeting-Vorgabe) -
+        # die Standortinformation selbst bleibt auf Karte/Detailseite weiterhin sichtbar.
         tiere = queries.tiere(
             nur_verfuegbar=True, tierart_id=tierart_id, groesse_id=groesse_id,
-            bezirk_id=bezirk_id, standort_id=standort_id,
         )
 
         gemerkt: set[int] = set()
@@ -68,7 +64,7 @@ def _auswahl(label: str, eintraege: list[dict[str, Any]], idfeld: str = "id",
 def _karte(tier: dict[str, Any], profil_id: int | None, ist_gemerkt: bool) -> None:
     with st.container(border=True):
         bausteine.tier_kopf(tier)
-        if st.button(f"🔎 {tier['tiername']}", key=f"detail_{tier['id']}",
+        if st.button(tier["tiername"], key=f"detail_{tier['id']}", icon=":material/search:",
                      help="Ganzes Tierprofil ansehen"):
             bausteine.zu_tier(tier["id"])
         st.caption(bausteine.tier_merkmale(tier))
@@ -85,14 +81,16 @@ def _karte(tier: dict[str, Any], profil_id: int | None, ist_gemerkt: bool) -> No
             links, rechts = st.columns(2)
             with links:
                 if ist_gemerkt:
-                    if st.button("Gemerkt ✓", key=f"merk_{tier['id']}", use_container_width=True):
+                    if st.button("Gemerkt", key=f"merk_{tier['id']}", icon=":material/bookmark:",
+                                 use_container_width=True):
                         try:
                             queries.merken_entfernen(profil_id, tier["id"])
                         except db.DatenbankFehler as fehler:
                             bausteine.fehler_anzeigen(fehler)
                         else:
                             st.rerun()
-                elif st.button("Merken", key=f"merk_{tier['id']}", use_container_width=True):
+                elif st.button("Merken", key=f"merk_{tier['id']}", icon=":material/bookmark_border:",
+                               use_container_width=True):
                     try:
                         queries.merken(profil_id, tier["id"])
                     except db.DatenbankFehler as fehler:

@@ -65,13 +65,16 @@ def zeige() -> None:
     with reiter_b:
         st.caption(
             "Warum ein Tier nicht vorgeschlagen wird, ist genauso wichtig wie der Vorschlag "
-            "selbst. 🟢 geeignet · 🟡 Angaben fehlen · 🔴 ausgeschlossen"
+            "selbst. :material/check_circle: geeignet · :material/help: Angaben fehlen · "
+            ":material/cancel: ausgeschlossen"
         )
         eignungen = sorted({z["eignung"] for z in uebersicht})
         gewaehlte_eignung = st.multiselect(
             "Status",
             eignungen,
-            format_func=lambda e: f"{labels.EIGNUNG_AMPEL.get(e, '')} {labels.mit_umlauten(e)}".strip(),
+            # Reine Auswahlliste (kein Markdown) - hier bewusst nur der Text, das Symbol
+            # steht bereits in der Legende/Caption direkt darueber.
+            format_func=lambda e: labels.mit_umlauten(e),
             key="matches_filter_eignung",
         )
         sichtbar = [
@@ -195,11 +198,12 @@ def _vorschlagskarte(profil_id: int, vorschlag: dict[str, Any], gemerkt: bool,
         links, rechts = st.columns(2)
         with links:
             if gemerkt:
-                if st.button("Gemerkt ✓", key=f"vm_{vorschlag['tier_id']}",
+                if st.button("Gemerkt", key=f"vm_{vorschlag['tier_id']}", icon=":material/bookmark:",
                              use_container_width=True):
                     queries.merken_entfernen(profil_id, vorschlag["tier_id"])
                     st.rerun()
-            elif st.button("Merken", key=f"vm_{vorschlag['tier_id']}", use_container_width=True):
+            elif st.button("Merken", key=f"vm_{vorschlag['tier_id']}",
+                           icon=":material/bookmark_border:", use_container_width=True):
                 queries.merken(profil_id, vorschlag["tier_id"])
                 st.rerun()
         with rechts:

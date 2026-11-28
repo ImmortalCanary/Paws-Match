@@ -64,8 +64,25 @@ def arbeitsmodelle() -> list[dict[str, Any]]:
     return abfrage("SELECT id, name, anwesenheit FROM arbeitsmodell ORDER BY id")
 
 
-def gesundheitsmerkmale() -> list[dict[str, Any]]:
-    return abfrage("SELECT id, name, beschreibung, belastend FROM gesundheitsmerkmal ORDER BY name")
+def gesundheitsmerkmale(tierart_id: int | None = None) -> list[dict[str, Any]]:
+    """Gesundheitsmerkmal-Katalog, optional auf eine Tierart gefiltert (AP6).
+
+    `gilt_fuer_tierart_id` ist NULL fuer Merkmale, die fuer jede Tierart infrage kommen
+    (z. B. Medikamentengabe), und sonst auf genau eine Tierart gesetzt (z. B. "Haeutungsprobleme"
+    nur fuer Reptilien) - siehe 01_grundlage/03_tabellen_anlegen.sql. Ohne `tierart_id` liefert
+    diese Funktion weiterhin den vollstaendigen Katalog (z. B. fuer Admin-/Stammdatenansichten).
+    """
+    if tierart_id is None:
+        return abfrage(
+            "SELECT id, name, beschreibung, belastend, gilt_fuer_tierart_id "
+            "FROM gesundheitsmerkmal ORDER BY name"
+        )
+    return abfrage(
+        "SELECT id, name, beschreibung, belastend, gilt_fuer_tierart_id "
+        "FROM gesundheitsmerkmal WHERE gilt_fuer_tierart_id IS NULL OR gilt_fuer_tierart_id = %s "
+        "ORDER BY name",
+        [tierart_id],
+    )
 
 
 def bezirke() -> list[dict[str, Any]]:
@@ -236,6 +253,7 @@ def tier_speichern(
     mitarbeiter_id: int | None = None,
     ist_admin: bool = False,
     anlage_token: str | None = None,
+    gesundheit_ids: Sequence[int] = (),
 ) -> int:
     """Tier anlegen oder aendern, zusammen mit Charakterzuegen und Beduerfnissen.
 
@@ -248,6 +266,12 @@ def tier_speichern(
     None): ein Doppel-Submit mit demselben Token (z. B. durch einen hängenden Request und
     einen zweiten Klick) erzeugt dank der PK-Eindeutigkeit von tier_anlage_token.token kein
     zweites Tier, sondern liefert die ID des zuerst angelegten Tieres zurueck.
+
+    `gesundheit_ids` (AP6): die vom Mitarbeiter bestaetigten Gesundheitsmerkmale dieses Tieres
+    (tierartspezifisch gefiltert bereits beim Laden, siehe gesundheitsmerkmale()). Reine
+    Checkliste analog zu tier_charakter - kein eigener Freitext, keine Fachlogik hier: "belastend"
+    ist ein Katalogattribut des Merkmals selbst, wird von der Matching-Pipeline gelesen, nicht
+    von der Oberflaeche bewertet.
     """
     werte = {spalte: daten.get(spalte) for spalte in TIER_SPALTEN}
     with transaktion() as cursor:
@@ -279,6 +303,7 @@ def tier_speichern(
             )
         _zuordnung_setzen(cursor, "tier_charakter", "tier_id", tier_id, "charakter_id", charakter_ids)
         _zuordnung_setzen(cursor, "tier_beduerfnis", "tier_id", tier_id, "beduerfnis_id", beduerfnis_ids)
+        _gesundheit_setzen(cursor, tier_id, gesundheit_ids)
         # Session-Variablen wieder loeschen, nicht auf dem gepoolten Connection-Objekt stehen
         # lassen - analog zum Muster in den Prozeduren (z. B. 05_prozeduren/05_vermitteln.sql),
         # die ihren eigenen @pm_ist_admin-Bypass ebenfalls direkt danach zuruecksetzen.
@@ -312,6 +337,25 @@ def _token_reservieren(cursor: Any, token: str) -> int | None:
             return treffer["tier_id"]
         raise DatenbankFehler("Wird bereits gespeichert, bitte kurz warten.") from fehler
     return None
+
+
+def _gesundheit_setzen(cursor: Any, tier_id: int, gesundheit_ids: Iterable[int]) -> None:
+    """tier_gesundheit auf genau die vom Mitarbeiter bestaetigten Merkmale setzen (AP6).
+
+    Wie _zuordnung_setzen, aber tier_gesundheit hat zusaetzliche Spalten (bestaetigt,
+    geprueft_am) - deshalb ein eigener, kleiner Setter statt des generischen Helfers.
+    `bestaetigt` ist immer 1: ausgewaehlt bedeutet "trifft zu", nicht ausgewaehlt bedeutet
+    schlicht keine Zeile (keine explizite "trifft nicht zu"-Markierung, analog zu
+    tier_charakter/tier_beduerfnis). `geprueft_am` wird auf heute gesetzt, da die Auswahl genau
+    jetzt durch den Mitarbeiter erfolgt.
+    """
+    cursor.execute("DELETE FROM tier_gesundheit WHERE tier_id = %s", (tier_id,))
+    for merkmal_id in dict.fromkeys(gesundheit_ids):
+        cursor.execute(
+            "INSERT INTO tier_gesundheit (tier_id, gesundheitsmerkmal_id, bestaetigt, geprueft_am)"
+            " VALUES (%s, %s, 1, CURDATE())",
+            (tier_id, merkmal_id),
+        )
 
 
 def _zuordnung_setzen(
@@ -356,6 +400,16 @@ BEDUERFNIS_AUS_PROFILFELD = {
 }
 # Nur die Beduerfnis-IDs, fuer die es ein eigenes Feld gibt (zum Ausblenden in der Wunschliste).
 BEDUERFNIS_MIT_EIGENEM_FELD = set(BEDUERFNIS_AUS_PROFILFELD)
+
+# Die drei Beduerfnis-IDs, die AP4.2 explizit unter "Wozu waeren Sie bereit?" abfragt (IDs wie
+# in paws_and_match/01_grundlage/04_stammdaten_anlegen.sql angelegt: 5 Spezialfutter,
+# 6 Taeglicher Auslauf, 8 Regelmaessige Pflege). Laufen ueber denselben generischen
+# interessent_beduerfnis-Mechanismus wie BEDUERFNIS_AUS_PROFILFELD, nur ohne eigenes
+# Profilfeld - die Oberflaeche fragt sie direkt mit diesen IDs ab statt generisch alle
+# uebrigen Kataloge anzuzeigen (die alte Sektion "Besondere Beduerfnisse" wurde entfernt, AP4.1).
+BEDUERFNIS_SPEZIALFUTTER = 5
+BEDUERFNIS_TAEGLICHER_AUSLAUF = 6
+BEDUERFNIS_REGELMAESSIGE_PFLEGE = 8
 
 
 def interessent_nach_email(email: str) -> dict[str, Any] | None:
@@ -637,7 +691,7 @@ def bewerbungen(
                ta.name AS tierart, s.id AS standort_id, s.name AS standort,
                sc.match_prozent, sc.eignung,
                (SELECT COUNT(*) FROM termin te WHERE te.bewerbung_id = b.id) AS termine,
-               v.id AS vermittlung_id, v.beendet_am
+               v.id AS vermittlung_id, v.beendet_am, v.beendigungsgrund
         FROM bewerbung b
         JOIN tier t ON t.id = b.tier_id
         JOIN tierart ta ON ta.id = t.tierart_id
@@ -682,7 +736,7 @@ def termine(bewerbung_id: int | None = None, standort_id: int | None = None,
     wo = (" WHERE " + " AND ".join(bedingungen)) if bedingungen else ""
     return abfrage(
         f"""
-        SELECT te.id, te.zeitpunkt, te.art, te.bewerbung_id,
+        SELECT te.id, te.zeitpunkt, te.art, te.status, te.bewerbung_id,
                t.name AS tiername, i.pseudonym, m.name AS mitarbeiter, s.name AS standort
         FROM termin te
         JOIN bewerbung b ON b.id = te.bewerbung_id
@@ -703,7 +757,24 @@ def termin_anlegen(bewerbung_id: int, mitarbeiter_id: int, zeitpunkt: Any, art: 
             "INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art) VALUES (%s, %s, %s, %s)",
             (bewerbung_id, mitarbeiter_id, zeitpunkt, art),
         )
+        # status bekommt den Spalten-Default 'vorgeschlagen' - keine eigene Prozedur noetig
+        # fuer den reinen Vorschlag (P6-5a, Backend Engineer bestaetigt).
         return cursor.lastrowid
+
+
+def termin_status_setzen(
+    termin_id: int, neuer_status: str,
+    mitarbeiter_id: int | None = None, interessent_id: int | None = None,
+) -> None:
+    """Terminstatus aendern (bestaetigt/abgesagt/storniert) ueber sp_termin_status_setzen (P6-5a).
+
+    Genau einer von mitarbeiter_id/interessent_id wird uebergeben, der andere bleibt None - die
+    Prozedur prueft selbst, dass Mitarbeiter zum Standort des Tieres bzw. Interessent zur
+    Bewerbung des Termins gehoert, und erzwingt die erlaubten Uebergaenge
+    (vorgeschlagen -> alle drei; bestaetigt -> abgesagt/storniert; abgesagt/storniert sind
+    Endzustaende). Keine eigene Validierung hier, nur der Aufruf.
+    """
+    erste_zeilen("sp_termin_status_setzen", (termin_id, neuer_status, mitarbeiter_id, interessent_id))
 
 
 # --- Vermittlungsprozess (ausschliesslich ueber die Prozeduren) --------------------------

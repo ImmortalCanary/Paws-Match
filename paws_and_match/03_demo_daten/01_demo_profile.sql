@@ -155,28 +155,28 @@ INSERT INTO tier
 (id, standort_id, tierart_id, name, geburtsdatum, geburt_geschaetzt, geschlecht,
  gewicht_kg, beschreibung, aktivitaet, min_wohnflaeche, garten_noetig,
  treppen_vermeiden, kinder_ok, hund_ok, katze_ok, min_zeit, max_allein,
- min_erfahrung, monatskosten, medizin_noetig)
+ min_erfahrung, monatskosten, medizin_noetig, rasse_id)
 VALUES
-(1, 1, 1, 'Bruno', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 1, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(2, 2, 2, 'Mila', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 2, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(3, 3, 3, 'Flocke', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 3, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(4, 4, 4, 'Pino', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 4, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(5, 5, 5, 'Pia', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 5, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(6, 1, 1, 'Balu', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 1, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(7, 2, 2, 'Luna', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 2, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(8, 3, 3, 'Momo', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 3, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(9, 4, 4, 'Fips', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 4, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(10, 5, 5, 'Kiki', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 5, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(11, 1, 1, 'Oskar', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 1, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(12, 2, 2, 'Nala', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 2, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(13, 3, 3, 'Wolke', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 3, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(14, 4, 4, 'Pepe', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 4, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(15, 5, 5, 'Coco', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 5, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0),
-(16, 1, 1, 'Bello', '2020-03-15', 1, 'maennlich', 18, 'Fiktiver, aktiver Hund.', 5, 70, 1, 0, 1, 1, 0, 3, 4, 3, 350, 0),
-(17, 2, 2, 'Minka', '2022-07-01', 1, 'weiblich', 4, 'Fiktive, ruhige Katze.', 1, 40, 0, 0, 1, 1, 1, 1, 8, 1, 120, 0),
-(18, 3, 3, 'Hopsi', '2023-01-10', 1, 'unbekannt', 2, 'Fiktives Kaninchen.', 2, 35, 0, 0, 1, 1, 1, 2, 6, 1, 90, 0),
-(19, 4, 4, 'Nussi', '2022-11-20', 1, 'unbekannt', 1, 'Fiktives Meerschweinchen.', 2, 30, 0, 0, 1, 1, 1, 1, 5, 1, 70, 0),
-(20, 5, 5, 'Pip', '2023-05-05', 1, 'unbekannt', 1, 'Fiktiver Vogel.', 3, 30, 0, 0, 1, 1, 1, 1, 4, 1, 60, 0);
+(1, 1, 1, 'Bruno', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 1, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 1),
+(2, 2, 2, 'Mila', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 2, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 14),
+(3, 3, 3, 'Flocke', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 3, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 25),
+(4, 4, 4, 'Pino', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 4, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 34),
+(5, 5, 5, 'Pia', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 5, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 42),
+(6, 1, 1, 'Balu', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 1, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 1),
+(7, 2, 2, 'Luna', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 2, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 14),
+(8, 3, 3, 'Momo', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 3, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 25),
+(9, 4, 4, 'Fips', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 4, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 34),
+(10, 5, 5, 'Kiki', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 5, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 42),
+(11, 1, 1, 'Oskar', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 1, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 1),
+(12, 2, 2, 'Nala', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 2, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 14),
+(13, 3, 3, 'Wolke', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 3, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 25),
+(14, 4, 4, 'Pepe', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 4, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 34),
+(15, 5, 5, 'Coco', '2021-05-01', 1, 'unbekannt', 5, 'Fiktives Tierprofil.', 5, 30, 0, 0, 1, 1, 1, 2, 5, 1, 100, 0, 42),
+(16, 1, 1, 'Bello', '2020-03-15', 1, 'maennlich', 18, 'Fiktiver, aktiver Hund.', 5, 70, 1, 0, 1, 1, 0, 3, 4, 3, 350, 0, 3),
+(17, 2, 2, 'Minka', '2022-07-01', 1, 'weiblich', 4, 'Fiktive, ruhige Katze.', 1, 40, 0, 0, 1, 1, 1, 1, 8, 1, 120, 0, 16),
+(18, 3, 3, 'Hopsi', '2023-01-10', 1, 'unbekannt', 2, 'Fiktives Kaninchen.', 2, 35, 0, 0, 1, 1, 1, 2, 6, 1, 90, 0, 26),
+(19, 4, 4, 'Nussi', '2022-11-20', 1, 'unbekannt', 1, 'Fiktives Meerschweinchen.', 2, 30, 0, 0, 1, 1, 1, 1, 5, 1, 70, 0, 36),
+(20, 5, 5, 'Pip', '2023-05-05', 1, 'unbekannt', 1, 'Fiktiver Vogel.', 3, 30, 0, 0, 1, 1, 1, 1, 4, 1, 60, 0, 43);
 
 INSERT INTO tier_charakter (tier_id, charakter_id) VALUES
     (1, 1), (2, 2), (3, 3), (4, 4), (5, 5),
@@ -315,6 +315,18 @@ INSERT INTO mitarbeiter (id, standort_id, name, email) VALUES
     (10, 26, 'Demo-Team 10', 'team10@example.org');
 
 SET @pm_ist_admin = 1;
+
+-- Merge-Nachbearbeitung (P6-1, Database & Matching Specialist): rasse_id wurde in
+-- 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql auf NOT NULL umgestellt, nachdem dieser
+-- Block hier bereits ohne rasse_id-Spalte geschrieben war (Rasse wird unten gezielt per UPDATE je
+-- Tier gesetzt). Rasse_id hier uebergangsweise wieder NULL-faehig machen, damit dieser INSERT
+-- unveraendert funktioniert; direkt nach dem Rasse-UPDATE-Block wird NOT NULL wiederhergestellt,
+-- bevor irgendeine andere Datei/Rolle sich auf die Pflichtangabe verlassen koennte.
+-- QA-Fund: ein blosses MODIFY COLUMN scheitert mit ERROR 1832, weil rasse_id Teil der
+-- zusammengesetzten FK fk_tier_rasse ist (InnoDB-Einschraenkung, unabhaengig vom ALGORITHM).
+-- Workaround: FK kurzzeitig entfernen und danach identisch wieder anlegen.
+ALTER TABLE tier DROP FOREIGN KEY fk_tier_rasse;
+ALTER TABLE tier MODIFY COLUMN rasse_id INT NULL;
 
 INSERT INTO tier
 (id, standort_id, tierart_id, name, geburtsdatum, geburt_geschaetzt, geschlecht,
@@ -462,6 +474,14 @@ UPDATE tier SET rasse_id = 45 WHERE id IN (86, 87, 97);
 UPDATE tier SET rasse_id = 48 WHERE id IN (88);
 UPDATE tier SET rasse_id = 49 WHERE id IN (92, 100);
 UPDATE tier SET rasse_id = 50 WHERE id IN (91, 95, 96);
+
+-- Alle Tiere haben jetzt wieder eine rasse_id (siehe ALTER TABLE-Kommentar oben) - Pflichtfeld
+-- (AP7) wiederhergestellt, bevor weitere Dateien/Rollen sich darauf verlassen. FK zusammen mit
+-- MODIFY wiederherstellen (siehe QA-Fund oben), unveraendert identisch zur urspruenglichen
+-- Definition in 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql.
+ALTER TABLE tier MODIFY COLUMN rasse_id INT NOT NULL;
+ALTER TABLE tier
+    ADD CONSTRAINT fk_tier_rasse FOREIGN KEY (rasse_id, tierart_id) REFERENCES tier_rasse(id, tierart_id);
 
 INSERT INTO tier_charakter (tier_id, charakter_id) VALUES
     (21, 1),
@@ -642,4 +662,56 @@ INSERT INTO tier_gesundheit (tier_id, gesundheitsmerkmal_id, bestaetigt, gepruef
     (97, 1, 1, '2026-03-01', 'Fiktive chronische Erkrankung, regelmaessige Kontrolle noetig.'),
     (98, 7, 1, '2026-01-10', 'Kastration im fiktiven Tierprofil vermerkt.'),
     (99, 6, 1, '2026-01-10', 'Impfschutz laut fiktivem Impfpass vollstaendig.');
+
+-- AP8 (context/CLAUDE_CODE_PRIORITAETEN.md herunterladen.md), ergaenzt nach dem Merge mit
+-- feature/sql-tests-update (Database & Matching Specialist, P6-1): Reptil/Fisch (Tierart 6/7)
+-- fehlten im obigen, bereits getesteten Bestand (IDs 1-100) komplett. IDs setzen bei 101 fort,
+-- keine Kollision mit dem QA-Testfixture-Bereich ab 9001. Rasse aus dem in
+-- 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql neu ergaenzten Katalog (IDs 51-58).
+SET @pm_ist_admin = 1;
+
+INSERT INTO tier
+(id, standort_id, tierart_id, name, geburtsdatum, geburt_geschaetzt, geschlecht,
+ gewicht_kg, beschreibung, aktivitaet, min_wohnflaeche, garten_noetig,
+ treppen_vermeiden, kinder_ok, hund_ok, katze_ok, min_zeit, max_allein,
+ min_erfahrung, monatskosten, medizin_noetig, rasse_id)
+VALUES
+-- Reptilien (Tierart 6) - mindestens Erfahrung gefordert, geringer Alleinzeitbedarf
+(101, 6, 6, 'Spike', '2023-01-01', 1, 'maennlich', 0.4, 'Fiktive Bartagame, braucht Terrarium mit Waermelampe.', 2, 10, 0, 0, 0, 1, 1, 1, 16, 2, 55, 0, 52),
+(102, 14, 6, 'Rango', '2020-06-06', 1, 'maennlich', 0.06, 'Fiktiver Leopardgecko.', 1, 8, 0, 0, 0, 1, 1, 1, 18, 2, 45, 0, 53),
+(103, 20, 6, 'Draco', '2010-01-01', 1, 'unbekannt', 1.8, 'Fiktive Griechische Landschildkroete, langlebig.', 1, 12, 1, 0, 0, 1, 1, 1, 20, 3, 60, 0, 54),
+(104, 27, 6, 'Pascal', '2024-08-08', 1, 'weiblich', 0.05, 'Fiktiver Jung-Leopardgecko.', 1, 8, 0, 0, 0, 1, 1, 1, 18, 2, 45, 0, 53),
+(105, 31, 6, 'Yoshi', '2026-01-01', 1, 'maennlich', 0.3, 'Fiktive Jung-Bartagame.', 2, 10, 0, 0, 0, 1, 1, 1, 16, 2, 55, 0, 52),
+(106, 9, 6, 'Smaug', '2005-05-05', 1, 'unbekannt', 2.1, 'Fiktive Griechische Landschildkroete, sehr langlebig.', 1, 12, 1, 0, 0, 1, 1, 1, 20, 3, 60, 0, 54),
+(107, 16, 6, 'Ziggy', '2022-10-10', 1, 'unbekannt', 0.5, 'Fiktives Reptil unbekannter Art.', 1, 10, 0, 0, 0, 1, 1, 1, 18, 2, 50, 0, 51),
+(108, 24, 6, 'Elliot', '2019-03-03', 1, 'maennlich', 0.45, 'Fiktive Bartagame.', 2, 10, 0, 0, 0, 1, 1, 1, 16, 2, 55, 0, 52),
+-- Fische (Tierart 7) - sehr geringer Pflege-/Zeitaufwand
+(109, 8, 7, 'Nemo', '2025-08-08', 1, 'unbekannt', 0.02, 'Fiktiver Guppy, braucht eingefahrenes Aquarium.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 25, 0, 57),
+(110, 19, 7, 'Dory', '2026-06-01', 1, 'unbekannt', 0.03, 'Fiktiver Kampffisch, Jungtier.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 20, 0, 58),
+(111, 25, 7, 'Bubbles', '2023-04-04', 1, 'unbekannt', 0.25, 'Fiktiver Goldfisch.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 30, 0, 56),
+(112, 33, 7, 'Finn', '2024-09-09', 1, 'unbekannt', 0.02, 'Fiktiver Guppy.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 25, 0, 57),
+(113, 4, 7, 'Splash', '2026-09-01', 1, 'unbekannt', 0.02, 'Fiktiver Kampffisch, sehr jung.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 20, 0, 58),
+(114, 12, 7, 'Marlin', '2022-11-11', 1, 'unbekannt', 0.3, 'Fiktiver Goldfisch.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 30, 0, 56),
+(115, 17, 7, 'Coral', '2025-02-02', 1, 'unbekannt', 0.02, 'Fiktiver Guppy.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 25, 0, 57),
+(116, 22, 7, 'Nori', '2023-12-12', 1, 'unbekannt', 0.04, 'Fiktiver Fisch unbekannter Art.', 1, 0, 0, 0, 1, 1, 1, 1, 22, 0, 20, 0, 55);
+
+INSERT INTO tier_charakter (tier_id, charakter_id) VALUES
+    (101, 5), (102, 3), (103, 1), (104, 3), (105, 2), (106, 1), (107, 5), (108, 5),
+    (109, 1), (110, 1), (111, 1), (112, 1), (113, 1), (114, 1), (115, 1), (116, 1);
+
+-- AP4.2: Beispiel fuer Beduerfnis-ID 8 "Regelmaessige Pflege" (Katalog existierte schon, siehe
+-- 01_grundlage/04_stammdaten_anlegen.sql) - fehlte im oben gemergten Bestand bislang als Beispiel.
+INSERT INTO tier_beduerfnis (tier_id, beduerfnis_id, hinweis) VALUES
+    (104, 8, 'Regelmaessige Pflege (Haeutungskontrolle) ist fuer dieses fiktive Tierprofil vorgesehen.');
+
+-- AP6: Beispielhafte Verknuepfung der zwei neuen tierartspezifischen Gesundheitsmerkmale
+-- (gilt_fuer_tierart_id, siehe 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql) mit je einem
+-- Reptil/Fisch.
+INSERT INTO tier_gesundheit (tier_id, gesundheitsmerkmal_id, bestaetigt, geprueft_am, hinweis) VALUES
+    (104, 8, 1, '2026-09-15', 'Regelmaessige Haeutung beobachtet, unauffaellig.'),
+    (111, 9, 1, '2026-08-01', 'Empfindlich auf Wasserwerte, woechentlicher Teilwasserwechsel noetig.');
+
+UPDATE tier SET groesse_id = 1, pflegeaufwand_id = 2, kleintiere_ok = 1 WHERE id IN (101, 102, 104, 105, 107, 108);
+UPDATE tier SET groesse_id = 2, pflegeaufwand_id = 2, kleintiere_ok = 1 WHERE id IN (103, 106);
+UPDATE tier SET groesse_id = 1, pflegeaufwand_id = 1, kleintiere_ok = 1 WHERE id BETWEEN 109 AND 116;
 

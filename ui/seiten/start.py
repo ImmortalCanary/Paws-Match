@@ -27,7 +27,7 @@ def zeige() -> None:
 
     links, rechts = st.columns([1, 1])
     with links:
-        if st.button("Jetzt Perfect Match finden", type="primary", use_container_width=True):
+        if st.button("Jetzt passendes Match finden", type="primary", use_container_width=True):
             bausteine.zur_seite("profil")
     with rechts:
         if st.button("Erst einmal Tiere ansehen", use_container_width=True):

@@ -21,9 +21,10 @@ def vorgang():
         # dieser rohe INSERT ohne queries.tier_speichern()/Prozeduraufruf braucht die
         # Session-Variable, sonst blockiert der Trigger die Testfixture selbst.
         cursor.execute("SET @pm_ist_admin = 1")
+        # rasse_id ist seit dem P6-Merge NOT NULL (fk_tier_rasse); 1 = Mischling, tierart_id = 1.
         cursor.execute(
-            "INSERT INTO tier (id, standort_id, tierart_id, name, status)"
-            " VALUES (9001, %s, 1, 'Testtier', 'verfuegbar')",
+            "INSERT INTO tier (id, standort_id, tierart_id, name, status, rasse_id)"
+            " VALUES (9001, %s, 1, 'Testtier', 'verfuegbar', 1)",
             (standort_id,),
         )
         cursor.execute("SET @pm_ist_admin = NULL")
@@ -68,6 +69,23 @@ def test_reservieren_vermitteln_beenden(vorgang) -> None:
 
     queries.reservierung_aufheben(vorgang["tier_id"], vorgang["mitarbeiter_id"])
     assert _tierstatus() == "verfuegbar"
+
+    # P6-5a: sp_vermitteln verlangt jetzt einen bestaetigten Gespraechs-/Kennenlerntermin fuer
+    # dieselbe Bewerbung - end-to-end ueber die echten UI-Wrapper (termin_anlegen/
+    # termin_status_setzen), nicht per rohem INSERT.
+    import datetime as dt
+
+    termin_id = queries.termin_anlegen(
+        vorgang["bewerbung_id"], vorgang["mitarbeiter_id"],
+        dt.datetime.now() + dt.timedelta(days=1), "kennenlernen",
+    )
+    with pytest.raises(db.DatenbankFehler, match="bestaetigten Gespraechs- oder Kennenlerntermin"):
+        queries.vermitteln(vorgang["bewerbung_id"], vorgang["mitarbeiter_id"])
+
+    queries.termin_status_setzen(
+        termin_id, "bestaetigt", mitarbeiter_id=vorgang["mitarbeiter_id"]
+    )
+    assert queries.termine(bewerbung_id=vorgang["bewerbung_id"])[0]["status"] == "bestaetigt"
 
     queries.vermitteln(vorgang["bewerbung_id"], vorgang["mitarbeiter_id"])
     assert _tierstatus() == "vermittelt"
@@ -117,3 +135,77 @@ def test_termin_anlegen(vorgang) -> None:
     termine = queries.termine(bewerbung_id=vorgang["bewerbung_id"])
     assert len(termine) == 1
     assert termine[0]["art"] == "gespraech"
+
+
+# --- P6-5a: queries.termin_status_setzen() end-to-end, fuer beide Rollen -------------------
+
+
+def test_termin_status_setzen_mitarbeiter_bestaetigt(vorgang) -> None:
+    """Mitarbeiterseitige Bestaetigung (mitarbeiter_prozess.py)."""
+    import datetime as dt
+
+    termin_id = queries.termin_anlegen(
+        vorgang["bewerbung_id"], vorgang["mitarbeiter_id"],
+        dt.datetime.now() + dt.timedelta(days=1), "kennenlernen",
+    )
+    queries.termin_status_setzen(
+        termin_id, "bestaetigt", mitarbeiter_id=vorgang["mitarbeiter_id"]
+    )
+    assert queries.termine(bewerbung_id=vorgang["bewerbung_id"])[0]["status"] == "bestaetigt"
+
+    with pytest.raises(db.DatenbankFehler, match="in diesem Zustand nicht moeglich"):
+        queries.termin_status_setzen(
+            termin_id, "bestaetigt", mitarbeiter_id=vorgang["mitarbeiter_id"]
+        )
+
+
+def test_termin_status_setzen_interessent_sagt_ab(vorgang) -> None:
+    """Interessentenseitige Reaktion (meine_bewerbungen.py): ein vorgeschlagener Termin kann
+    direkt abgesagt werden, ohne vorher bestaetigt gewesen zu sein."""
+    import datetime as dt
+
+    termin_id = queries.termin_anlegen(
+        vorgang["bewerbung_id"], vorgang["mitarbeiter_id"],
+        dt.datetime.now() + dt.timedelta(days=1), "gespraech",
+    )
+    queries.termin_status_setzen(
+        termin_id, "abgesagt", interessent_id=vorgang["interessent_id"]
+    )
+    assert queries.termine(bewerbung_id=vorgang["bewerbung_id"])[0]["status"] == "abgesagt"
+
+
+def test_termin_status_setzen_fremder_mitarbeiter_wird_abgelehnt(vorgang) -> None:
+    import datetime as dt
+
+    fremder = db.ein_wert(
+        "SELECT id FROM mitarbeiter WHERE standort_id <> %s LIMIT 1", [vorgang["standort_id"]]
+    )
+    if fremder is None:
+        pytest.skip("Es gibt nur einen Standort mit Mitarbeitenden")
+
+    termin_id = queries.termin_anlegen(
+        vorgang["bewerbung_id"], vorgang["mitarbeiter_id"],
+        dt.datetime.now() + dt.timedelta(days=1), "kennenlernen",
+    )
+    with pytest.raises(db.DatenbankFehler, match="Mitarbeiter gehoert nicht zum Standort"):
+        queries.termin_status_setzen(termin_id, "bestaetigt", mitarbeiter_id=int(fremder))
+    assert queries.termine(bewerbung_id=vorgang["bewerbung_id"])[0]["status"] == "vorgeschlagen"
+
+
+def test_termin_status_setzen_fremder_interessent_wird_abgelehnt(vorgang) -> None:
+    import datetime as dt
+
+    fremder = db.ein_wert(
+        "SELECT id FROM interessent WHERE id <> %s AND aktiv = 1 LIMIT 1",
+        [vorgang["interessent_id"]],
+    )
+    if fremder is None:
+        pytest.skip("Es gibt keinen weiteren aktiven Interessenten")
+
+    termin_id = queries.termin_anlegen(
+        vorgang["bewerbung_id"], vorgang["mitarbeiter_id"],
+        dt.datetime.now() + dt.timedelta(days=1), "kennenlernen",
+    )
+    with pytest.raises(db.DatenbankFehler, match="gehoert nicht zu diesem Interessenten"):
+        queries.termin_status_setzen(termin_id, "bestaetigt", interessent_id=int(fremder))
+    assert queries.termine(bewerbung_id=vorgang["bewerbung_id"])[0]["status"] == "vorgeschlagen"

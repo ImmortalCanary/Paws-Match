@@ -101,7 +101,6 @@ def _formular(profil_id: int | None, profil: dict[str, Any], wuensche: dict[str,
         groessen = queries.groessen()
         charakterzuege = queries.charakterzuege()
         standorte = queries.standorte()
-        beduerfnisse = queries.beduerfnisse()
     except db.DatenbankFehler as fehler:
         bausteine.fehler_anzeigen(fehler)
         return
@@ -201,6 +200,8 @@ def _formular(profil_id: int | None, profil: dict[str, Any], wuensche: dict[str,
                          "Sie leisten können und möchten.")
                 _pflegeaufwand_erklaerung(pflege_optionen, daten["max_pflegeaufwand_id"])
             st.markdown("**Wozu wären Sie bereit?**")
+            beduerfnis_alt = wuensche.get("beduerfnisse", {}) or {}
+            bereit_wunsch: dict[int, Any] = {}
             bereit_a, bereit_b, bereit_c = st.columns(3)
             with bereit_a:
                 daten["medizin_bereit"] = formulare.ja_nein(
@@ -211,6 +212,16 @@ def _formular(profil_id: int | None, profil: dict[str, Any], wuensche: dict[str,
             with bereit_c:
                 daten["training_bereit"] = formulare.ja_nein(
                     "Training mitmachen", profil.get("training_bereit"))
+            bereit_d, bereit_e, bereit_f = st.columns(3)
+            with bereit_d:
+                bereit_wunsch[queries.BEDUERFNIS_SPEZIALFUTTER] = formulare.ja_nein(
+                    "Spezialfutter geben", beduerfnis_alt.get(queries.BEDUERFNIS_SPEZIALFUTTER))
+            with bereit_e:
+                bereit_wunsch[queries.BEDUERFNIS_REGELMAESSIGE_PFLEGE] = formulare.ja_nein(
+                    "Regelmäßige Pflege", beduerfnis_alt.get(queries.BEDUERFNIS_REGELMAESSIGE_PFLEGE))
+            with bereit_f:
+                bereit_wunsch[queries.BEDUERFNIS_TAEGLICHER_AUSLAUF] = formulare.ja_nein(
+                    "Täglicher Auslauf", beduerfnis_alt.get(queries.BEDUERFNIS_TAEGLICHER_AUSLAUF))
 
         with schritte[4]:
             neue_wuensche["tierarten"] = formulare.mehrfachauswahl(
@@ -256,24 +267,7 @@ def _formular(profil_id: int | None, profil: dict[str, Any], wuensche: dict[str,
                         labels.mit_umlauten(tierart["name"]), erfahrung_alt.get(tierart["id"]),
                         key=f"erf_{tierart['id']}")
             neue_wuensche["erfahrung"] = erfahrungen
-
-            st.markdown("**Besondere Bedürfnisse**")
-            st.caption(
-                "Manche Tiere brauchen z. B. Vergesellschaftung, Spezialfutter oder einen "
-                "ruhigen Haushalt. Was Sie hier bestätigen, kann das Matching berücksichtigen; "
-                "was Sie ablehnen, schließt die betroffenen Tiere aus. Medikamente, Training "
-                "und gesicherter Balkon stehen schon oben bei „Alltag & Mittel“ bzw. „Wohnen“ "
-                "und werden hier nicht noch einmal gefragt."
-            )
-            beduerfnis_alt = wuensche.get("beduerfnisse", {}) or {}
-            antworten: dict[int, Any] = {}
-            for beduerfnis in beduerfnisse:
-                if beduerfnis["id"] in queries.BEDUERFNIS_MIT_EIGENEM_FELD:
-                    continue
-                antworten[beduerfnis["id"]] = formulare.ja_nein(
-                    labels.mit_umlauten(beduerfnis["name"]), beduerfnis_alt.get(beduerfnis["id"]),
-                    key=f"bed_{beduerfnis['id']}")
-            neue_wuensche["beduerfnisse"] = antworten
+            neue_wuensche["beduerfnisse"] = bereit_wunsch
 
         gespeichert = st.form_submit_button(
             "Profil speichern und Matches ansehen" if profil_id is None else "Änderungen speichern",
@@ -329,7 +323,7 @@ def _pflegeaufwand_erklaerung(optionen: list[dict[str, Any]], gewaehlt: int | No
     name = next((o["name"] for o in optionen if o["id"] == gewaehlt), None)
     erklaerung = labels.PFLEGEAUFWAND_ERKLAERUNG.get(name)
     if erklaerung:
-        st.caption(f"ℹ️ {erklaerung}")
+        st.caption(f":material/info: {erklaerung}")
 
 
 def _profil_loeschen(profil_id: int) -> None:

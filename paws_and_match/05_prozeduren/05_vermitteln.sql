@@ -1,4 +1,9 @@
 -- Vermittlung abschliessen: Bewerbung annehmen, Tier als vermittelt markieren, andere Bewerbungen ablehnen.
+-- Funktioniert unabhaengig davon, ob das Tier vorher ueber sp_reservieren reserviert wurde
+-- (tier.status 'verfuegbar' oder 'reserviert' sind beide zulaessig); reserviert_fuer_bewerbung_id
+-- wird am Ende aufgeraeumt (siehe 05_reservieren.sql, ck_tier_reservierung).
+-- P6-5a: setzt zusaetzlich einen bestaetigten Gespraechs-/Kennenlerntermin fuer dieselbe Bewerbung
+-- voraus (siehe 09_termin_status_setzen.sql fuer den Statuswechsel auf 'bestaetigt').
 USE paws_match;
 SET NAMES utf8mb4;
 
@@ -54,9 +59,25 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Vermittlung in diesem Status nicht moeglich.';
     END IF;
 
+    -- P6-5a (Produkt-Owner-Entscheidung 2026-11-28): Vermittlung erst nach einem bestaetigten
+    -- Gespraechs- oder Kennenlerntermin fuer dieselbe Bewerbung (Zielflow Bewerbung -> Pruefung ->
+    -- Terminvorschlag -> Gespraech/Kennenlernen -> Entscheidung -> Vermittlung).
+    IF NOT EXISTS (
+        SELECT 1 FROM termin
+        WHERE bewerbung_id = p_bewerbung
+          AND art IN ('gespraech', 'kennenlernen')
+          AND status = 'bestaetigt'
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Vermittlung braucht vorher einen bestaetigten Gespraechs- oder Kennenlerntermin.';
+    END IF;
+
     -- Bypass fuer den neuen standortpruefenden tier-Trigger (BEFORE INSERT/UPDATE) des DB
     -- Specialists: der Standortcheck oben ist bereits strenger/ausreichend. Direkt danach
     -- zurueckgesetzt, damit die Session nicht dauerhaft im Admin-Bypass bleibt.
+    -- reserviert_fuer_bewerbung_id muss gesetzt sein, solange status='reserviert' ist
+    -- (ck_tier_reservierung) - deshalb hier immer mitsetzen, auch wenn das Tier schon fuer
+    -- eine andere Bewerbung reserviert war (Vermitteln darf eine fremde Reservierung ueberschreiben).
     SET @pm_ist_admin = 1;
     UPDATE tier SET status = 'reserviert', reserviert_fuer_bewerbung_id = p_bewerbung WHERE id = v_tier;
     SET @pm_ist_admin = NULL;

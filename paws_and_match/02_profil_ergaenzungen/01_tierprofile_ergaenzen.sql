@@ -31,7 +31,14 @@ CREATE TABLE gesundheitsmerkmal (
     beschreibung VARCHAR(500),
     -- belastend = 1 heisst: das Merkmal macht zusaetzliche Betreuung noetig (zaehlt im Matching).
     belastend BOOLEAN NOT NULL,
-    CONSTRAINT ck_gesundheitsmerkmal_belastend CHECK (belastend IN (0, 1))
+    -- NULL = gilt fachlich fuer jede Tierart (Standardfall, bisheriges Verhalten unveraendert).
+    -- Gesetzt = Merkmal nur fuer diese eine Tierart anzeigen/anbieten (z. B. "Kastriert" ist bei
+    -- Fisch/Reptil fachlich nicht sinnvoll). Reine Darstellungs-/Auswahlhilfe fuer die Oberflaeche,
+    -- keine Matching-Relevanz-Aenderung: tier_gesundheit bleibt unveraendert, nur die ANGEBOTENEN
+    -- Merkmale je Tierart koennen damit eingeschraenkt werden (AP6).
+    gilt_fuer_tierart_id INT NULL,
+    CONSTRAINT ck_gesundheitsmerkmal_belastend CHECK (belastend IN (0, 1)),
+    CONSTRAINT fk_gesundheitsmerkmal_tierart FOREIGN KEY (gilt_fuer_tierart_id) REFERENCES tierart(id)
 ) ENGINE = InnoDB;
 
 CREATE TABLE tier_gesundheit (
@@ -47,7 +54,10 @@ CREATE TABLE tier_gesundheit (
 ) ENGINE = InnoDB;
 
 ALTER TABLE tier
-    ADD COLUMN rasse_id INT NULL,
+    -- NOT NULL direkt bei Einfuehrung: an dieser Stelle der Installationsreihenfolge (vor
+    -- 03_demo_daten) ist die tier-Tabelle noch leer, es gibt also keine Bestandsdaten, die durch
+    -- die Pflicht verloren gehen koennten (AP7: Rasse bei Tieraufnahme verpflichtend).
+    ADD COLUMN rasse_id INT NOT NULL,
     ADD COLUMN groesse_id INT NULL,
     ADD COLUMN pflegeaufwand_id INT NULL,
     ADD COLUMN foto_url VARCHAR(2048) NULL,
@@ -71,6 +81,18 @@ INSERT INTO gesundheitsmerkmal (name, beschreibung, belastend) VALUES
     ('Behinderung', 'Konkrete Einschraenkungen im Hinweis dokumentieren.', 1),
     ('Geimpft', 'Pruefdatum und individuellen Impfstatus beachten.', 0),
     ('Kastriert', 'Bestaetigten oder ausdruecklich verneinten Status dokumentieren.', 0);
+
+-- Zwei echte tierartspezifische Merkmale (AP6): bisher gab es nur fuer Saeugetiere/Voegel
+-- passende, generische Merkmale. Mit der Einfuehrung von Reptil/Fisch (AP8) entsteht eine
+-- nachweisbare Luecke: "Kastriert"/"Geimpft" passen fachlich kaum zu Reptil/Fisch, waehrend
+-- deren typische Gesundheitsthemen (Haeutung, Wasserqualitaet) in der bisherigen, rein
+-- saeugetier-/vogelorientierten Liste fehlen. Alle sieben vorhandenen Merkmale bleiben bewusst
+-- `gilt_fuer_tierart_id = NULL` (weiterhin fuer alle Tierarten anzeigbar) - kein Bestandsdatum
+-- wird nachtraeglich eingeschraenkt, nur die zwei neuen sind von vornherein spezifisch. Beide
+-- als `belastend = 1` eingestuft (zusaetzlicher Pflegeaufwand: Haeutung/Wasserwerte-Kontrolle).
+INSERT INTO gesundheitsmerkmal (name, beschreibung, belastend, gilt_fuer_tierart_id) VALUES
+    ('Haeutungsprobleme', 'Haeutungszyklus und Luftfeuchtigkeitsbedarf im Hinweis dokumentieren.', 1, 6),
+    ('Wasserqualitaet-Empfindlichkeit', 'Erforderliche Wasserwerte/Beckengroesse im Hinweis dokumentieren.', 1, 7);
 
 -- Rassenkatalog (Meeting-Feedback Phase 5, P5.1): je Tierart ein Mischling-Eintrag plus eine
 -- nicht erschoepfende Auswahl gaengiger Rassen/Arten, genug fuer realistische Testabdeckung.
@@ -98,4 +120,10 @@ INSERT INTO tier_rasse (id, tierart_id, name) VALUES
     -- Vogel (tierart_id 5)
     (42, 5, 'Mischling / unbekannte Art'), (43, 5, 'Wellensittich'), (44, 5, 'Nymphensittich'),
     (45, 5, 'Kanarienvogel'), (46, 5, 'Zebrafink'), (47, 5, 'Agapornis (Unzertrennliche)'),
-    (48, 5, 'Graupapagei'), (49, 5, 'Ara'), (50, 5, 'Kakadu');
+    (48, 5, 'Graupapagei'), (49, 5, 'Ara'), (50, 5, 'Kakadu'),
+    -- Reptil (tierart_id 6) und Fisch (tierart_id 7) - AP8/P6-1: neu eingefuehrte Tierarten,
+    -- Katalog oben (1-50) deckte sie noch nicht ab. IDs setzen bei 51 fort, keine Kollision mit
+    -- der bestehenden Belegung 1-50.
+    (51, 6, 'Unbekannte Art'), (52, 6, 'Bartagame'), (53, 6, 'Leopardgecko'),
+    (54, 6, 'Griechische Landschildkroete'),
+    (55, 7, 'Unbekannte Art'), (56, 7, 'Goldfisch'), (57, 7, 'Guppy'), (58, 7, 'Siamesischer Kampffisch');

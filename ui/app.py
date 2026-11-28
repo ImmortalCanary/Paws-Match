@@ -18,7 +18,7 @@ import db  # noqa: E402
 
 st.set_page_config(
     page_title="Paws & Match",
-    page_icon="🐾",
+    page_icon=":material/pets:",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -33,6 +33,7 @@ from seiten import (  # noqa: E402
     galerie,
     matches,
     meine_bewerbungen,
+    merkliste,
     mitarbeiter_prozess,
     mitarbeiter_tiere,
     mitarbeiter_uebersicht,
@@ -43,7 +44,7 @@ from seiten import (  # noqa: E402
 
 def seitenleiste() -> None:
     with st.sidebar:
-        st.markdown("## 🐾 Paws & Match")
+        st.markdown("## :material/pets: Paws & Match")
         rolle = auth.rolle()
 
         if rolle == auth.INTERESSENT:
@@ -74,49 +75,69 @@ def seiten() -> dict[str, list[st.Page]]:
 
     oeffentlich = [
         # Die Startseite liegt auf "/", ein eigener url_path waere dort eine tote Adresse.
-        st.Page(start.zeige, title="Start", icon="🏠", default=True),
-        st.Page(galerie.zeige, title="Tiere entdecken", icon="🐾", url_path="tiere"),
-        st.Page(tierdetail.zeige, title="Tierprofil", icon="🔎", url_path="tierdetail"),
+        st.Page(start.zeige, title="Start", icon=":material/home:", default=True),
+        st.Page(galerie.zeige, title="Tiere entdecken", icon=":material/pets:", url_path="tiere"),
+        st.Page(tierdetail.zeige, title="Tierprofil", icon=":material/search:",
+                url_path="tierdetail"),
     ]
     bereiche: dict[str, list[st.Page]] = {"Entdecken": oeffentlich}
 
     if rolle == auth.INTERESSENT:
         bereiche["Mein Bereich"] = [
-            st.Page(matches.zeige, title="Meine Matches", icon="💛", url_path="matches"),
-            st.Page(fragebogen.zeige, title="Mein Profil", icon="📝", url_path="profil"),
-            st.Page(meine_bewerbungen.zeige, title="Meine Bewerbungen", icon="📬",
+            st.Page(matches.zeige, title="Meine Matches", icon=":material/favorite:",
+                    url_path="matches"),
+            st.Page(fragebogen.zeige, title="Mein Profil", icon=":material/edit_note:",
+                    url_path="profil"),
+            st.Page(meine_bewerbungen.zeige, title="Meine Bewerbungen", icon=":material/mail:",
                     url_path="bewerbungen"),
+            st.Page(merkliste.zeige, title="Merkliste", icon=":material/bookmark:",
+                    url_path="merkliste"),
         ]
     elif rolle == auth.BESUCHER:
         bereiche["Mein Bereich"] = [
-            st.Page(fragebogen.zeige, title="Profil anlegen", icon="📝", url_path="profil"),
+            st.Page(fragebogen.zeige, title="Profil anlegen", icon=":material/edit_note:",
+                    url_path="profil"),
         ]
 
     if auth.darf(rolle, auth.MITARBEITER):
         bereiche["Tierheim"] = [
-            st.Page(mitarbeiter_uebersicht.zeige, title="Übersicht", icon="📊",
+            st.Page(mitarbeiter_uebersicht.zeige, title="Übersicht", icon=":material/bar_chart:",
                     url_path="uebersicht"),
-            st.Page(mitarbeiter_tiere.zeige, title="Tiere verwalten", icon="🏠",
+            st.Page(mitarbeiter_tiere.zeige, title="Tiere verwalten", icon=":material/pets:",
                     url_path="tiere-verwalten"),
-            st.Page(mitarbeiter_prozess.zeige, title="Bewerbungen & Vermittlung", icon="🤝",
-                    url_path="vermittlung"),
+            st.Page(mitarbeiter_prozess.zeige, title="Bewerbungen & Vermittlung",
+                    icon=":material/handshake:", url_path="vermittlung"),
         ]
 
     if auth.darf(rolle, auth.ADMIN):
         bereiche["Administration"] = [
-            st.Page(admin_matching.zeige, title="Matching-Einstellungen", icon="⚖️",
+            st.Page(admin_matching.zeige, title="Matching-Einstellungen", icon=":material/tune:",
                     url_path="matching"),
-            st.Page(admin_auswertung.zeige, title="Auswertung", icon="📈", url_path="auswertung"),
-            st.Page(admin_konten.zeige, title="Konten & Stammdaten", icon="🔑", url_path="konten"),
+            st.Page(admin_auswertung.zeige, title="Auswertung", icon=":material/insights:",
+                    url_path="auswertung"),
+            st.Page(admin_konten.zeige, title="Konten & Stammdaten", icon=":material/key:",
+                    url_path="konten"),
         ]
 
     if rolle in (auth.BESUCHER, auth.INTERESSENT):
         bereiche["Intern"] = [
-            st.Page(anmelden.zeige, title="Für Mitarbeitende", icon="🔒", url_path="anmelden"),
+            st.Page(anmelden.zeige, title="Für Mitarbeitende", icon=":material/lock:",
+                    url_path="anmelden"),
         ]
 
     return bereiche
 
+
+# AP10: Vor jedem Seitenaufbau pruefen, ob die Sitzung wegen 20 Minuten Inaktivitaet beendet
+# werden muss - vor seitenleiste()/seiten(), damit Sidebar und Navigation bei Ablauf sofort den
+# (dann wieder unangemeldeten) Zustand widerspiegeln, nicht erst beim naechsten Klick.
+if auth.aktivitaet_aktualisieren():
+    bausteine.flash_setzen(
+        "Sie wurden nach 20 Minuten ohne Aktivität automatisch abgemeldet. "
+        "Bitte melden Sie sich erneut an.",
+        art="warnung",
+    )
+    st.rerun()
 
 seitenleiste()
 

@@ -116,8 +116,14 @@ CREATE TABLE tier (
     -- sp_tier_loeschen setzt diesen Status statt das Tier zu entfernen, wenn eine Bewerbung
     -- existiert. Fachlich eigenstaendig, nicht zu verwechseln mit 'nicht_vermittelbar'
     -- (= nicht adoptierbar, aber weiterhin aktiv verwaltet).
-    status ENUM('verfuegbar', 'reserviert', 'vermittelt', 'nicht_vermittelbar', 'geloescht') NOT NULL DEFAULT 'verfuegbar',
-    -- Bei 'reserviert' muss feststehen, fuer welche Bewerbung reserviert wurde (Fremdschluessel weiter unten).
+    -- 'verstorben': Tier wurde bereits vermittelt und ist danach verstorben (AP16). Ebenfalls
+    -- eigenstaendig, da weder 'nicht_vermittelbar' (= vor der Vermittlung gesperrt) noch
+    -- 'geloescht' (= administrativ entfernt) dieselbe fachliche Bedeutung haben. Jede Ausgabe/
+    -- jedes Matching, das bereits auf status = 'verfuegbar' filtert (siehe matching_vorschlaege),
+    -- schliesst beide neuen Werte automatisch mit aus, ohne Logikaenderung.
+    status ENUM('verfuegbar', 'reserviert', 'vermittelt', 'nicht_vermittelbar', 'geloescht', 'verstorben') NOT NULL DEFAULT 'verfuegbar',
+    -- Bei 'reserviert' muss feststehen, fuer welche Bewerbung reserviert wurde (Fremdschluessel
+    -- weiter unten, nach CREATE TABLE bewerbung, da bewerbung hier noch nicht existiert).
     reserviert_fuer_bewerbung_id INT NULL,
     aktivitaet INT,
     min_wohnflaeche DECIMAL(6,2),
@@ -242,6 +248,8 @@ CREATE TABLE bewerbung (
 ) ENGINE = InnoDB;
 
 -- Erst jetzt moeglich, weil bewerbung auf tier zeigt und tier auf bewerbung zurueckverweist.
+-- Kein ON DELETE: Bewerbungen werden fachlich nie geloescht, die Reservierung kann also nie auf
+-- eine geloeschte Bewerbung zeigen.
 ALTER TABLE tier
     ADD CONSTRAINT fk_tier_reservierung FOREIGN KEY (reserviert_fuer_bewerbung_id) REFERENCES bewerbung(id);
 
@@ -251,6 +259,13 @@ CREATE TABLE termin (
     mitarbeiter_id INT NOT NULL,
     zeitpunkt DATETIME NOT NULL,
     art ENUM('gespraech', 'kennenlernen', 'nachkontrolle') NOT NULL,
+    -- AP11 (context/CLAUDE_CODE_PRIORITAETEN.md herunterladen.md): Backend Engineer (P6-2) braucht
+    -- einen Status, um Terminvorschlag/Bestaetigung/Aenderung/Absage abzubilden und abgesagte/
+    -- stornierte Termine aus aktiven Ansichten auszuschliessen. Ob der ENUM-Wert 'gespraech'
+    -- fachlich den "Vermittlungstermin" aus AP11 abdeckt oder ein eigener Wert noetig ist, bleibt
+    -- als offene Frage in team/decisions.md (Backend Engineer) - hier nur das Statusfeld selbst,
+    -- keine Aenderung an den bestehenden 'art'-Werten.
+    status ENUM('vorgeschlagen', 'bestaetigt', 'abgesagt', 'storniert') NOT NULL DEFAULT 'vorgeschlagen',
     CONSTRAINT fk_termin_bewerbung FOREIGN KEY (bewerbung_id) REFERENCES bewerbung(id),
     CONSTRAINT fk_termin_mitarbeiter FOREIGN KEY (mitarbeiter_id) REFERENCES mitarbeiter(id)
 ) ENGINE = InnoDB;
@@ -389,6 +404,26 @@ BEGIN
             SIGNAL SQLSTATE '45000'
                 SET MESSAGE_TEXT = 'Mitarbeiter gehoert nicht zum Standort des Tieres.';
         END IF;
+    END IF;
+END$$
+
+-- Backend Engineer, AP11/bekannter Gap (team/roadmap.md): bisher pruefte kein Trigger, ob der
+-- eingetragene Mitarbeiter ueberhaupt am Standort des betroffenen Tieres arbeitet. Termine werden
+-- direkt per INSERT angelegt (keine eigene Prozedur, siehe ui/queries.py:termin_anlegen), darum
+-- hier als Trigger statt in einer Prozedur.
+CREATE TRIGGER trg_termin_pruefen
+BEFORE INSERT ON termin
+FOR EACH ROW
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM bewerbung b
+        JOIN tier t ON t.id = b.tier_id
+        JOIN mitarbeiter m ON m.standort_id = t.standort_id
+        WHERE b.id = NEW.bewerbung_id
+          AND m.id = NEW.mitarbeiter_id
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Mitarbeiter gehoert nicht zum Standort des Tieres dieser Bewerbung.';
     END IF;
 END$$
 

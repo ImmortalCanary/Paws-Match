@@ -114,15 +114,22 @@ def _bewerbungskarte(bewerbung: dict[str, Any], mitarbeiter_id: int | None) -> N
             paar = queries.paar(bewerbung["tier_id"], bewerbung["interessent_id"]) or {}
             bausteine.gruende_anzeigen(paar)
 
+        termine = queries.termine(bewerbung_id=bewerbung["id"])
         with st.expander(f"Termine ({bewerbung['termine']})"):
-            for termin in queries.termine(bewerbung_id=bewerbung["id"]):
-                st.markdown(
-                    f"- {termin['zeitpunkt']:%d.%m.%Y %H:%M} · "
-                    f"{labels.anzeige(termin['art'], labels.TERMINART)} mit {termin['mitarbeiter']}"
-                )
+            for termin in termine:
+                zeile, reagieren = st.columns([4, 2])
+                with zeile:
+                    st.markdown(
+                        f"- {termin['zeitpunkt']:%d.%m.%Y %H:%M} · "
+                        f"{labels.anzeige(termin['art'], labels.TERMINART)} mit "
+                        f"{termin['mitarbeiter']} · "
+                        f"**{labels.anzeige(termin['status'], labels.TERMINSTATUS)}**"
+                    )
+                with reagieren:
+                    _termin_reagieren_mitarbeiter(termin, mitarbeiter_id)
             _terminformular(bewerbung["id"], mitarbeiter_id)
 
-        _aktionen(bewerbung, mitarbeiter_id, reserviert_fuer_diese)
+        _aktionen(bewerbung, mitarbeiter_id, reserviert_fuer_diese, termine)
 
 
 def _terminformular(bewerbung_id: int, mitarbeiter_id: int | None) -> None:
@@ -149,8 +156,33 @@ def _terminformular(bewerbung_id: int, mitarbeiter_id: int | None) -> None:
             st.rerun()
 
 
+def _termin_reagieren_mitarbeiter(termin: dict[str, Any], mitarbeiter_id: int | None) -> None:
+    """Mitarbeiterseitige Reaktion auf einen eigenen Termin (P6-5a: sp_termin_status_setzen).
+
+    Nur die Uebergaenge, die aus Sicht des Tierheims sinnvoll sind: einen noch nicht
+    bestaetigten Vorschlag zurueckziehen, oder einen bereits bestaetigten Termin absagen.
+    Die Prozedur selbst erzwingt die erlaubten Statusuebergaenge und die Standortberechtigung -
+    hier wird nichts davon dupliziert, nur passend zum jeweiligen Status angeboten.
+    """
+    if mitarbeiter_id is None:
+        return
+    if termin["status"] == "vorgeschlagen":
+        if st.button("Vorschlag zurückziehen", key=f"termin_zurueckziehen_{termin['id']}",
+                     use_container_width=True):
+            _ausfuehren(
+                lambda: queries.termin_status_setzen(
+                    termin["id"], "storniert", mitarbeiter_id=mitarbeiter_id),
+                "Terminvorschlag zurückgezogen.")
+    elif termin["status"] == "bestaetigt":
+        if st.button("Termin absagen", key=f"ta2_{termin['id']}", use_container_width=True):
+            _ausfuehren(
+                lambda: queries.termin_status_setzen(
+                    termin["id"], "abgesagt", mitarbeiter_id=mitarbeiter_id),
+                "Termin abgesagt.")
+
+
 def _aktionen(bewerbung: dict[str, Any], mitarbeiter_id: int | None,
-              reserviert_fuer_diese: bool) -> None:
+              reserviert_fuer_diese: bool, termine: list[dict[str, Any]]) -> None:
     if mitarbeiter_id is None:
         return
 
@@ -177,14 +209,23 @@ def _aktionen(bewerbung: dict[str, Any], mitarbeiter_id: int | None,
 
     with knopf[2]:
         # Spiegelt die Vorbedingung aus sp_vermitteln (Tier verfuegbar/reserviert, Bewerbung
-        # offen/in_pruefung) - ein Klick, der ohnehin nur eine Fehlermeldung ausloest, wird
-        # erst gar nicht anklickbar angeboten.
+        # offen/in_pruefung, seit P6-5a zusaetzlich ein bestaetigter Gespraechs-/
+        # Kennenlerntermin) - ein Klick, der ohnehin nur eine Fehlermeldung ausloest, wird
+        # erst gar nicht anklickbar angeboten. Keine eigene Entscheidung: nur dieselbe
+        # Bedingung, die p6-backend fuer sp_vermitteln bestaetigt hat.
+        bestaetigter_termin = any(
+            t["art"] in ("gespraech", "kennenlernen") and t["status"] == "bestaetigt"
+            for t in termine
+        )
         vermitteln_moeglich = (
             bewerbung["tierstatus"] in ("verfuegbar", "reserviert")
             and bewerbung["status"] in ("offen", "in_pruefung")
+            and bestaetigter_termin
         )
         if st.button("Vermitteln", key=f"ve_{schluessel}", type="primary",
-                     use_container_width=True, disabled=not vermitteln_moeglich):
+                     use_container_width=True, disabled=not vermitteln_moeglich,
+                     help="Eine Vermittlung braucht vorher einen bestätigten Gespräch- oder "
+                          "Kennenlerntermin (siehe Termine oben)."):
             _ausfuehren(lambda: queries.vermitteln(schluessel, mitarbeiter_id),
                         "Vermittlung abgeschlossen. Andere offene Bewerbungen für dieses Tier "
                         "wurden automatisch abgelehnt.")

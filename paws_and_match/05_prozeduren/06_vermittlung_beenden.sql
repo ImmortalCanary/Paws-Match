@@ -71,10 +71,17 @@ BEGIN
         notiz = CONCAT_WS(' | ', notiz, CONCAT('Beendet: ', p_grund), p_notiz)
     WHERE id = p_vermittlung;
 
-    -- Nur zurueckgegebene Tiere werden wieder vermittelt; Tod und Sonstiges bleiben gesperrt.
+    -- Nur zurueckgegebene Tiere werden wieder vermittelt. 'verstorben' bekommt den eigenen
+    -- Tierstatus 'verstorben' (nicht 'nicht_vermittelbar'), damit AP16 (Benachrichtigung/
+    -- Sonderbehandlung) gezielt daran anknuepfen kann - siehe Kommentar an tier.status in
+    -- 01_grundlage/03_tabellen_anlegen.sql. 'Sonstiges' bleibt generisch gesperrt.
     SET @pm_ist_admin = 1;
     UPDATE tier
-    SET status = IF(p_grund = 'rueckgabe', 'verfuegbar', 'nicht_vermittelbar'),
+    SET status = CASE p_grund
+                     WHEN 'rueckgabe' THEN 'verfuegbar'
+                     WHEN 'verstorben' THEN 'verstorben'
+                     ELSE 'nicht_vermittelbar'
+                 END,
         reserviert_fuer_bewerbung_id = NULL
     WHERE id = v_tier;
     SET @pm_ist_admin = NULL;

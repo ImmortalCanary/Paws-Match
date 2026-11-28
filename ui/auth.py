@@ -12,6 +12,7 @@ unabhaengig getestet werden koennen.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import bcrypt
@@ -23,6 +24,14 @@ BESUCHER = "besucher"
 INTERESSENT = "interessent"
 MITARBEITER = "mitarbeiter"
 ADMIN = "admin"
+
+# AP10 (Session-Persistenz): automatische Abmeldung nach 20 Minuten ohne Aktivitaet. Ein
+# normaler Browser-Refresh darf die Sitzung NICHT beenden - deshalb kein Ablauf nach fester
+# Uhrzeit, sondern ein gleitendes Zeitfenster, das bei jedem Seitenaufruf (= Aktivitaet)
+# zurueckgesetzt wird. Lebt ausschliesslich in st.session_state (serverseitig beim Streamlit-
+# Prozess dieser Sitzung, nicht im Browser) - kein neues Auth-System, nur eine Pruefung on top
+# der bestehenden Sitzung.
+INAKTIVITAET_LIMIT_SEKUNDEN = 20 * 60
 
 ROLLENNAMEN = {
     BESUCHER: "Besucher",
@@ -160,8 +169,39 @@ def profil_uebernehmen(profil: dict[str, Any]) -> None:
 
 def abmelden() -> None:
     sitzung = _sitzung()
-    for schluessel in ("konto", "rolle", "interessent_id", "interessent_email", "fragebogen"):
+    for schluessel in (
+        "konto", "rolle", "interessent_id", "interessent_email", "fragebogen",
+        "letzte_aktivitaet",
+    ):
         sitzung.pop(schluessel, None)
+
+
+def aktivitaet_aktualisieren() -> bool:
+    """Bei jedem Seitenaufruf pruefen, ob die Sitzung wegen 20 Minuten Inaktivitaet ablaeuft.
+
+    Jeder Seitenaufruf (Klick, Navigation, Formular-Rerun) zaehlt als Aktivitaet und setzt den
+    Zeitpunkt zurueck - ein reiner Browser-Refresh fuehrt deshalb fuer sich genommen nicht zur
+    Abmeldung (die Sitzung bleibt in st.session_state bestehen, solange dieselbe Streamlit-
+    Verbindung erneut verwendet wird). Nur fuer angemeldete Rollen relevant; ein Besucher ohne
+    Konto/Profil hat keine Sitzung, die ablaufen koennte.
+
+    Gibt True zurueck, wenn die Sitzung in diesem Aufruf wegen Ablauf beendet wurde - der
+    Aufrufer (app.py) zeigt dann eine deutsche Meldung und baut die Seite neu auf. Die
+    serverseitigen Berechtigungen (auth.require) sind davon unabhaengig: nach abmelden() ist
+    rolle() wieder "besucher", jede geschuetzte Seite wird also unabhaengig von dieser Pruefung
+    ohnehin blockiert.
+    """
+    sitzung = _sitzung()
+    if rolle() == BESUCHER:
+        sitzung.pop("letzte_aktivitaet", None)
+        return False
+    jetzt = time.time()
+    letzte = sitzung.get("letzte_aktivitaet")
+    if letzte is not None and jetzt - letzte > INAKTIVITAET_LIMIT_SEKUNDEN:
+        abmelden()
+        return True
+    sitzung["letzte_aktivitaet"] = jetzt
+    return False
 
 
 def rolle() -> str:

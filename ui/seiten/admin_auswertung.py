@@ -107,11 +107,12 @@ def _eignungsdiagramm(eignung: list[dict], gesamt: int) -> None:
         st.info("Keine Daten.")
         return
     reihenfolge = ["geeignet", "pruefung_offen", "ausgeschlossen"]
-    symbole = {"geeignet": "🟢", "pruefung_offen": "🟡", "ausgeschlossen": "🔴"}
     daten = pd.DataFrame(
         [
             {
-                "Eignung": f"{symbole[z['eignung']]} {labels.EIGNUNG[z['eignung']]}",
+                # Kein Emoji im Chart-Label (Altair rendert kein Markdown/Material-Icon) - die
+                # Balkenfarbe (_farbe) und der Textlabel zusammen tragen die Statusinformation.
+                "Eignung": labels.EIGNUNG[z["eignung"]],
                 "Paare": int(z["paare"]),
                 "Anteil": f"{100 * int(z['paare']) / gesamt:.1f} %" if gesamt else "",
                 "_reihe": reihenfolge.index(z["eignung"]),

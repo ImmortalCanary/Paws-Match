@@ -203,10 +203,11 @@ CALL test_erwarte_fehler('P0.2: Tier-Update ohne Session-Variablen blockiert (fa
 
 -- Bypass fuer den fail-closed Standort-Trigger (P0.2): rohe Fixture-Inserts ohne Prozeduraufruf.
 SET @pm_ist_admin = 1;
-INSERT INTO tier (id, standort_id, tierart_id, name) VALUES
-    (9001, 1, 1, 'Testtier A'), (9002, 1, 1, 'Testtier B'),
-    (9003, 1, 1, 'Testtier C'), (9004, 1, 1, 'Testtier D'),
-    (9005, 1, 1, 'Testtier E'), (9006, 1, 1, 'Testtier F');
+-- rasse_id ist seit dem P6-Merge NOT NULL (fk_tier_rasse); 1 = Mischling, tierart_id = 1 (Hund).
+INSERT INTO tier (id, standort_id, tierart_id, name, rasse_id) VALUES
+    (9001, 1, 1, 'Testtier A', 1), (9002, 1, 1, 'Testtier B', 1),
+    (9003, 1, 1, 'Testtier C', 1), (9004, 1, 1, 'Testtier D', 1),
+    (9005, 1, 1, 'Testtier E', 1), (9006, 1, 1, 'Testtier F', 1);
 SET @pm_ist_admin = NULL;
 INSERT INTO interessent (id, pseudonym, email, bezirk_id, aktiv, wohnflaeche) VALUES
     (9001, 'Test 1', 'test9001@example.org', 1, 1, 50),
@@ -260,6 +261,77 @@ SELECT 'Nach dem Aufheben ist das Tier wieder frei', 'verfuegbar / -',
        status = 'verfuegbar' AND reserviert_fuer_bewerbung_id IS NULL
 FROM tier WHERE id = 9005;
 
+-- 4b. Terminstatus (sp_termin_status_setzen, P6-5a). Eigene, von allen anderen Testfaellen
+-- unabhaengige Fixture (Tier/Interessent/Bewerbung 9014, Standort 1), damit dieser Block keine
+-- der weiter unten genutzten Bewerbungen/Tiere (insb. 9002/9003, siehe Loeschen-Abschnitt)
+-- veraendert.
+SET @pm_ist_admin = 1;
+INSERT INTO tier (id, standort_id, tierart_id, name, rasse_id) VALUES (9014, 1, 1, 'Testtier L', 1);
+SET @pm_ist_admin = NULL;
+INSERT INTO interessent (id, pseudonym, email, bezirk_id, aktiv, wohnflaeche) VALUES
+    (9014, 'Test 14', 'test9014@example.org', 1, 1, 50);
+INSERT INTO bewerbung (id, interessent_id, tier_id) VALUES (9014, 9014, 9014);
+
+INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art) VALUES
+    (9014, 1, '2026-12-05 09:00:00', 'kennenlernen');
+SET @termin_9014 = LAST_INSERT_ID();
+
+CALL test_erwarte_fehler('Terminstatus: unbekannter Termin',
+    'CALL sp_termin_status_setzen(99999, ''bestaetigt'', 1, NULL)', 'Termin nicht gefunden');
+CALL test_erwarte_fehler('Terminstatus: ungueltiger Zielstatus',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''vorgeschlagen'', 1, NULL)'), 'Ungueltiger Zielstatus');
+CALL test_erwarte_fehler('Terminstatus: weder Mitarbeiter noch Interessent angegeben',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', NULL, NULL)'),
+    'Genau einer von Mitarbeiter oder Interessent');
+CALL test_erwarte_fehler('Terminstatus: Mitarbeiter UND Interessent angegeben',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', 1, 9014)'),
+    'Genau einer von Mitarbeiter oder Interessent');
+CALL test_erwarte_fehler('Terminstatus: Mitarbeiter anderer Standort',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', 2, NULL)'),
+    'Mitarbeiter gehoert nicht zum Standort');
+CALL test_erwarte_fehler('Terminstatus: Interessent gehoert nicht zu dieser Bewerbung',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', NULL, 9004)'),
+    'Termin gehoert nicht zu diesem Interessenten');
+
+CALL test_erwarte_erfolg('Terminstatus: Mitarbeiter bestaetigt vorgeschlagenen Termin',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', 1, NULL)'));
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Termin ist jetzt bestaetigt', 'bestaetigt', status, status = 'bestaetigt'
+FROM termin WHERE id = @termin_9014;
+
+CALL test_erwarte_fehler('Terminstatus: bestaetigt kann nicht erneut bestaetigt werden',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', 1, NULL)'),
+    'in diesem Zustand nicht moeglich');
+CALL test_erwarte_erfolg('Terminstatus: Interessent sagt bestaetigten Termin ab',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''abgesagt'', NULL, 9014)'));
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Termin ist jetzt abgesagt', 'abgesagt', status, status = 'abgesagt'
+FROM termin WHERE id = @termin_9014;
+CALL test_erwarte_fehler('Terminstatus: abgesagt ist ein Endzustand (keine erneute Bestaetigung)',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014, ', ''bestaetigt'', 1, NULL)'),
+    'in diesem Zustand nicht moeglich');
+
+-- Zweiter, frischer Termin fuer denselben Fall: direkter vorgeschlagen -> storniert-Pfad
+-- (alle drei Zielstaende sind aus 'vorgeschlagen' erlaubt), danach Endzustand-Check.
+INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art) VALUES
+    (9014, 1, '2026-12-06 09:00:00', 'gespraech');
+SET @termin_9014b = LAST_INSERT_ID();
+CALL test_erwarte_erfolg('Terminstatus: Mitarbeiter storniert vorgeschlagenen Termin direkt',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014b, ', ''storniert'', 1, NULL)'));
+CALL test_erwarte_fehler('Terminstatus: storniert ist ein Endzustand (keine Bestaetigung mehr moeglich)',
+    CONCAT('CALL sp_termin_status_setzen(', @termin_9014b, ', ''bestaetigt'', 1, NULL)'),
+    'in diesem Zustand nicht moeglich');
+
+-- P6-5a: sp_vermitteln ohne bestaetigten Gespraechs-/Kennenlerntermin fuer dieselbe Bewerbung
+-- schlaegt fehl (die beiden Termine fuer Bewerbung 9014 oben enden bei 'abgesagt'/'storniert',
+-- also kein bestaetigter Termin vorhanden); mit einem frischen, direkt bestaetigten Termin
+-- gelingt dieselbe Bewerbung.
+CALL test_erwarte_fehler('Vermitteln ohne bestaetigten Termin blockiert',
+    'CALL sp_vermitteln(9014, 1)', 'bestaetigten Gespraechs- oder Kennenlerntermin');
+INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art, status) VALUES
+    (9014, 1, '2026-12-07 09:00:00', 'gespraech', 'bestaetigt');
+CALL test_erwarte_erfolg('Vermitteln gelingt mit bestaetigtem Termin', 'CALL sp_vermitteln(9014, 1)');
+
 -- 5. Vermittlung
 CALL test_erwarte_fehler('Vermitteln: unbekannte Bewerbung', 'CALL sp_vermitteln(99999, 1)', 'Bewerbung nicht gefunden');
 CALL test_erwarte_fehler('Vermitteln: Mitarbeiter anderer Standort', 'CALL sp_vermitteln(9001, 2)', 'Mitarbeiter gehoert nicht zum Standort');
@@ -278,6 +350,12 @@ CALL test_erwarte_fehler('Direkter Insert in vermittlung blockiert',
 UPDATE interessent SET aktiv = 0 WHERE id = 9006;
 CALL test_erwarte_fehler('Vermitteln: inaktiver Interessent', 'CALL sp_vermitteln(9004, 1)', 'nicht aktiv');
 
+-- P6-5a: sp_vermitteln verlangt jetzt einen bestaetigten Gespraechs-/Kennenlerntermin fuer
+-- dieselbe Bewerbung (siehe 09_termin_status_setzen.sql) - fuer die folgenden Erfolgsfaelle
+-- direkt mit status='bestaetigt' eingefuegt (reine Fixture, der Statuswechsel selbst wird
+-- weiter unten in Abschnitt 4b gezielt getestet).
+INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art, status) VALUES
+    (9001, 1, '2026-12-01 10:00:00', 'kennenlernen', 'bestaetigt');
 CALL test_erwarte_erfolg('Vermitteln: gueltige Bewerbung', 'CALL sp_vermitteln(9001, 1)');
 
 INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
@@ -301,6 +379,9 @@ CALL test_erwarte_fehler('Bewerbung inaktiver Interessent blockiert',
     'INSERT INTO bewerbung (interessent_id, tier_id) VALUES (9005, 9002)', 'nicht aktiv');
 
 -- 6. Vermittlung beenden
+-- P6-5a: siehe Hinweis oben - bestaetigter Termin fuer dieselbe Bewerbung noetig.
+INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art, status) VALUES
+    (9007, 1, '2026-12-02 10:00:00', 'gespraech', 'bestaetigt');
 CALL test_erwarte_erfolg('Vermitteln fuer den Rueckgabetest', 'CALL sp_vermitteln(9007, 1)');
 SET @vermittlung_9006 = (SELECT id FROM vermittlung WHERE bewerbung_id = 9007);
 
@@ -336,6 +417,9 @@ CALL test_erwarte_fehler('Beendete Vermittlung wieder oeffnen blockiert',
 
 -- Nach der Rueckgabe darf dasselbe Tier erneut vermittelt werden (uq_vermittlung_aktives_tier ist frei).
 INSERT INTO bewerbung (id, interessent_id, tier_id) VALUES (9008, 9008, 9006);
+-- P6-5a: siehe Hinweis oben - bestaetigter Termin fuer dieselbe Bewerbung noetig.
+INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art, status) VALUES
+    (9008, 1, '2026-12-03 10:00:00', 'kennenlernen', 'bestaetigt');
 CALL test_erwarte_erfolg('Zurueckgegebenes Tier erneut vermitteln', 'CALL sp_vermitteln(9008, 1)');
 SET @vermittlung_9006_neu = (SELECT id FROM vermittlung WHERE bewerbung_id = 9008);
 
@@ -348,10 +432,20 @@ FROM vermittlung WHERE tier_id = 9006;
 CALL test_erwarte_erfolg('Vermittlung beenden (verstorben)',
     CONCAT('CALL sp_vermittlung_beenden(', @vermittlung_9006_neu, ', 1, ''verstorben'', NULL)'));
 
+-- AP16: seit der Trennung von 'verstorben' und 'nicht_vermittelbar' bekommt ein verstorbenes
+-- Tier seinen eigenen Status (siehe README.md Abschnitt "Reservieren, Vermitteln, Beenden und
+-- Loeschen"), nicht mehr 'nicht_vermittelbar' - reine Testfixture-Aktualisierung, kein Bug.
 INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
-SELECT 'Nur eine Rueckgabe macht das Tier wieder verfuegbar', 'nicht_vermittelbar',
-       status, status = 'nicht_vermittelbar'
+SELECT 'Grund "verstorben" setzt den eigenen Tierstatus (nicht nicht_vermittelbar)', 'verstorben',
+       status, status = 'verstorben'
 FROM tier WHERE id = 9006;
+
+-- AP16: ein verstorbenes Tier muss wie jeder andere Nicht-'verfuegbar'-Status automatisch aus
+-- allen Matching-/Entdecken-Ergebnissen verschwinden (matching_vorschlaege filtert bereits auf
+-- status = 'verfuegbar', siehe 04_matching/03_matching_vorschlaege.sql - neue Regressionsabsicherung).
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Verstorbenes Tier erscheint nicht mehr in matching_vorschlaege', '0', CONCAT(COUNT(*)), COUNT(*) = 0
+FROM matching_vorschlaege WHERE tier_id = 9006;
 
 -- 7. Loeschen und Anonymisieren
 CALL test_erwarte_fehler('Loeschen: ID NULL', 'CALL sp_interessent_loeschen(NULL, @erg)', 'positive Interessenten-ID');
@@ -392,7 +486,7 @@ SELECT 'Ohne Historie: geloescht inkl. abhaengiger Profildaten (Cascade)', 'gelo
 -- 05_prozeduren/07_interessent_loeschen.sql).
 -- Bypass fuer den fail-closed Standort-Trigger (P0.2): roher Fixture-Insert ohne Prozeduraufruf.
 SET @pm_ist_admin = 1;
-INSERT INTO tier (id, standort_id, tierart_id, name) VALUES (9009, 1, 1, 'Testtier G');
+INSERT INTO tier (id, standort_id, tierart_id, name, rasse_id) VALUES (9009, 1, 1, 'Testtier G', 1);
 SET @pm_ist_admin = NULL;
 INSERT INTO interessent (id, pseudonym, email, bezirk_id, aktiv, wohnflaeche) VALUES
     (9009, 'Test 9', 'test9009@example.org', 1, 1, 50);
@@ -417,9 +511,9 @@ FROM tier t JOIN bewerbung b ON b.id = 9009 WHERE t.id = 9009;
 -- 7c. sp_tier_loeschen (P0.3): Hard-Delete ohne Historie, Archivierung mit Historie
 -- (inkl. vorher reserviertem Tier), Standort-/Admin-Pruefung.
 SET @pm_ist_admin = 1;
-INSERT INTO tier (id, standort_id, tierart_id, name) VALUES
-    (9010, 1, 1, 'Testtier H'), (9011, 1, 1, 'Testtier I'),
-    (9012, 1, 1, 'Testtier J'), (9013, 1, 1, 'Testtier K');
+INSERT INTO tier (id, standort_id, tierart_id, name, rasse_id) VALUES
+    (9010, 1, 1, 'Testtier H', 1), (9011, 1, 1, 'Testtier I', 1),
+    (9012, 1, 1, 'Testtier J', 1), (9013, 1, 1, 'Testtier K', 1);
 SET @pm_ist_admin = NULL;
 INSERT INTO interessent (id, pseudonym, email, bezirk_id, aktiv, wohnflaeche) VALUES
     (9010, 'Test 10', 'test9010@example.org', 1, 1, 50),
