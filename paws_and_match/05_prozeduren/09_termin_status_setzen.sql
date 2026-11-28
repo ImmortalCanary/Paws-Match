@@ -4,6 +4,7 @@
 -- gesetzt, der andere bleibt NULL). Terminvorschlag selbst (Status 'vorgeschlagen', INSERT) braucht
 -- keine eigene Prozedur: ui/queries.py:termin_anlegen plus trg_termin_pruefen decken Standort-
 -- Pruefung und Status-Default bereits vollstaendig ab (gegengeprueft, keine Luecke gefunden).
+-- P6-7b (AP15): benachrichtigt den Interessenten ueber den neuen Terminstatus.
 USE paws_match;
 SET NAMES utf8mb4;
 
@@ -18,6 +19,8 @@ MODIFIES SQL DATA
 BEGIN
     DECLARE v_status VARCHAR(20) DEFAULT NULL;
     DECLARE v_bewerbung INT DEFAULT NULL;
+    DECLARE v_interessent INT DEFAULT NULL;
+    DECLARE v_erlaubt TINYINT(1) DEFAULT 0;
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -62,14 +65,30 @@ BEGIN
     -- Zustandsmaschine: 'vorgeschlagen' -> alle drei Zielstaende, 'bestaetigt' -> nur noch absagen/
     -- stornieren, 'abgesagt'/'storniert' sind Endzustaende (kein Zurueck, auch nicht aufeinander).
     IF v_status = 'vorgeschlagen' THEN
-        -- jeder Zielstatus aus der Eingangspruefung oben ist erlaubt
-        UPDATE termin SET status = p_neuer_status WHERE id = p_termin;
+        SET v_erlaubt = 1;
     ELSEIF v_status = 'bestaetigt' AND p_neuer_status IN ('abgesagt', 'storniert') THEN
-        UPDATE termin SET status = p_neuer_status WHERE id = p_termin;
-    ELSE
+        SET v_erlaubt = 1;
+    END IF;
+
+    IF NOT v_erlaubt THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Dieser Statuswechsel ist fuer einen Termin in diesem Zustand nicht moeglich.';
     END IF;
+
+    UPDATE termin SET status = p_neuer_status WHERE id = p_termin;
+
+    -- P6-7b (AP15): nur erreichbar nach einer tatsaechlich erlaubten Transition (siehe oben),
+    -- also kein Duplikat bei wiederholten/ungueltigen Aufrufen moeglich.
+    SELECT interessent_id INTO v_interessent FROM bewerbung WHERE id = v_bewerbung;
+    INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+    VALUES (
+        v_interessent, v_bewerbung,
+        CASE p_neuer_status
+            WHEN 'bestaetigt' THEN 'Ihr Termin wurde bestaetigt.'
+            WHEN 'abgesagt' THEN 'Ihr Termin wurde abgesagt.'
+            ELSE 'Ihr Terminvorschlag wurde storniert.'
+        END
+    );
 
     COMMIT;
 END$$

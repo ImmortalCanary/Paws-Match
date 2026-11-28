@@ -1,4 +1,6 @@
 -- Vermittlung beenden: Rueckgabe, Tod oder sonstiger Grund. Nur eine Rueckgabe macht das Tier wieder verfuegbar.
+-- P6-7b (AP15/AP16): benachrichtigt den Interessenten; bei 'verstorben' zusaetzlich zur normalen
+-- "Vermittlung beendet"-Meldung eine eigene, deutliche Mitteilung (eigener Wortlaut gefordert).
 USE paws_match;
 SET NAMES utf8mb4;
 
@@ -14,7 +16,9 @@ CREATE PROCEDURE sp_vermittlung_beenden (
 MODIFIES SQL DATA
 BEGIN
     DECLARE v_tier INT DEFAULT NULL;
+    DECLARE v_tiername VARCHAR(80);
     DECLARE v_bewerbung INT DEFAULT NULL;
+    DECLARE v_interessent INT DEFAULT NULL;
     DECLARE v_beendet DATETIME DEFAULT NULL;
     DECLARE v_tierstatus VARCHAR(30);
 
@@ -38,7 +42,7 @@ BEGIN
     END IF;
 
     -- Gleiche Sperrreihenfolge wie in sp_vermitteln: erst das Tier, dann der Vorgang.
-    SELECT status INTO v_tierstatus FROM tier WHERE id = v_tier FOR UPDATE;
+    SELECT status, name INTO v_tierstatus, v_tiername FROM tier WHERE id = v_tier FOR UPDATE;
     SELECT bewerbung_id, beendet_am INTO v_bewerbung, v_beendet
     FROM vermittlung WHERE id = p_vermittlung FOR UPDATE;
 
@@ -85,6 +89,30 @@ BEGIN
         reserviert_fuer_bewerbung_id = NULL
     WHERE id = v_tier;
     SET @pm_ist_admin = NULL;
+
+    -- P6-7b (AP15): normale Meldung fuer jeden Grund...
+    SELECT interessent_id INTO v_interessent FROM bewerbung WHERE id = v_bewerbung;
+    INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+    VALUES (
+        v_interessent, v_bewerbung,
+        CONCAT('Die Vermittlung fuer ', v_tiername, ' wurde beendet (Grund: ',
+            CASE p_grund
+                WHEN 'rueckgabe' THEN 'Rueckgabe'
+                WHEN 'verstorben' THEN 'Verstorben'
+                ELSE 'Sonstiges'
+            END, ').')
+    );
+
+    -- ...plus (AP16) bei 'verstorben' eine eigene, deutliche Zusatzmeldung - ausdruecklich getrennt
+    -- von der normalen Meldung oben verlangt, nicht nur eine Umformulierung derselben Zeile.
+    IF p_grund = 'verstorben' THEN
+        INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+        VALUES (
+            v_interessent, v_bewerbung,
+            CONCAT('Wir muessen Ihnen leider mitteilen, dass ', v_tiername,
+                ' nach der Vermittlung verstorben ist.')
+        );
+    END IF;
 
     COMMIT;
 END$$

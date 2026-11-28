@@ -29,6 +29,7 @@ from seiten import (  # noqa: E402
     admin_konten,
     admin_matching,
     anmelden,
+    benachrichtigungen,
     fragebogen,
     galerie,
     matches,
@@ -92,6 +93,8 @@ def seiten() -> dict[str, list[st.Page]]:
                     url_path="bewerbungen"),
             st.Page(merkliste.zeige, title="Merkliste", icon=":material/bookmark:",
                     url_path="merkliste"),
+            st.Page(benachrichtigungen.zeige, title="Meine Benachrichtigungen",
+                    icon=":material/notifications:", url_path="benachrichtigungen"),
         ]
     elif rolle == auth.BESUCHER:
         bereiche["Mein Bereich"] = [

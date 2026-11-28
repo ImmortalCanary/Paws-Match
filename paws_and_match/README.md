@@ -122,14 +122,16 @@ Die Skripte muessen genau in dieser Reihenfolge und in **einer** Sitzung laufen
   Produkt-Owner-Entscheidung vom 2026-11-28 (Zielflow Bewerbung -> Pruefung -> Terminvorschlag ->
   Gespraech/Kennenlernen -> Entscheidung -> Vermittlung) verlangt sie zusaetzlich einen
   `termin` mit `art IN ('gespraech', 'kennenlernen')` und `status = 'bestaetigt'` fuer dieselbe
-  Bewerbung.
+  Bewerbung. Erzeugt danach idempotent genau einen Nachkontrolltermin (`art = 'nachkontrolle'`,
+  Status `vorgeschlagen`, Datum = Vermittlungsdatum + `einstellung.nachkontrolle_tage`, aktuell
+  365 Tage) und eine Benachrichtigung fuer den Interessenten.
 - `sp_termin_status_setzen(termin, neuer_status, mitarbeiter, interessent)` aendert
   `termin.status` (`vorgeschlagen` -> `bestaetigt`/`abgesagt`/`storniert`, `bestaetigt` ->
   `abgesagt`/`storniert`; `abgesagt`/`storniert` sind Endzustaende). Genau einer von
   `mitarbeiter`/`interessent` wird uebergeben (der andere `NULL`) und muss zur Bewerbung
   dieses Termins gehoeren. Einen Termin vorschlagen braucht keine eigene Prozedur: das normale
   `INSERT INTO termin` setzt `status` automatisch auf `vorgeschlagen`, `trg_termin_pruefen`
-  sichert den Standort ab.
+  sichert den Standort ab. Benachrichtigt den Interessenten ueber den neuen Status.
 - `sp_vermittlung_beenden(vermittlung, mitarbeiter, grund, notiz)` traegt `beendet_am` und den
   Grund (`rueckgabe`, `verstorben`, `sonstiges`) nach. Nach einer Rueckgabe ist das Tier wieder
   `verfuegbar`; stirbt es (`verstorben`), bekommt es den eigenen Tierstatus `verstorben` (nicht
@@ -137,11 +139,29 @@ Die Skripte muessen genau in dieser Reihenfolge und in **einer** Sitzung laufen
   "vor der Vermittlung gesperrt" verwechselt zu werden (AP16); bei `sonstiges` wird es
   `nicht_vermittelbar`. Die alte Vermittlung bleibt in jedem Fall als Historie stehen. Von Hand
   beenden oder eine beendete Vermittlung wieder oeffnen verhindert `trg_vermittlung_beenden_pruefen`.
+  Benachrichtigt den Interessenten immer, bei `verstorben` zusaetzlich mit einer eigenen,
+  deutlich erkennbaren Zusatzmeldung (AP16).
 - `sp_interessent_loeschen(id, @ergebnis)`: ohne Bewerbungen wird das Profil geloescht
   (Wuensche usw. per Cascade), mit Bewerbungen werden nur die persoenlichen Daten entfernt
   und offene Bewerbungen zurueckgezogen.
 - Bewerbungen, Termine und Vermittlungen sind Historie. Tiere oder Interessenten mit
   Historie lassen sich deshalb nicht loeschen.
+
+## Benachrichtigungen (AP15)
+
+- `benachrichtigung` ist ein reines Ereignis-Log fuer Interessenten (`interessent_id`,
+  optional `bewerbung_id`, `erstellt_am`, `nachricht`, `gelesen`). Das Frontend liest nur
+  daraus und schreibt hoechstens `gelesen` (kein fachlicher Vorgang, deshalb keine Prozedur
+  noetig dafuer).
+- Zwei Trigger schreiben automatisch, unabhaengig vom Schreibpfad: `trg_termin_benachrichtigen`
+  (jeder neue Termin, auch die automatische Nachkontrolle) und
+  `trg_bewerbung_benachrichtigen` (Bewerbungsstatus wechselt auf `in_pruefung`/`angenommen`/
+  `abgelehnt`, egal ob per Prozedur oder per direktem `UPDATE` aus der Oberflaeche).
+- `sp_reservieren`, `sp_reservierung_aufheben`, `sp_vermitteln`, `sp_vermittlung_beenden` und
+  `sp_termin_status_setzen` schreiben zusaetzlich eigene, spezifischere Meldungen fuer ihr
+  jeweiliges Ereignis. Alle Schreibwege sind durch die jeweilige Geschaeftsregel (Status-
+  Vorbedingungen, Zustandsmaschine) von selbst idempotent - ein wiederholter/ungueltiger Aufruf
+  erreicht die `INSERT INTO benachrichtigung`-Zeile gar nicht erst.
 
 ## Tests
 

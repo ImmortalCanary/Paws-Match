@@ -656,6 +656,42 @@ def merken_entfernen(interessent_id: int, tier_id: int) -> None:
         )
 
 
+# --- Benachrichtigungen (AP15, P6-7) -----------------------------------------------------
+
+
+def benachrichtigungen(interessent_id: int) -> list[dict[str, Any]]:
+    """Alle Benachrichtigungen eines Interessenten, neueste zuerst.
+
+    `nachricht` kommt bereits als fertig formatierter deutscher Satz aus der schreibenden
+    Prozedur/dem Trigger (Backend Engineer, P6-7b) - hier wird nichts zusammengesetzt oder
+    uebersetzt, nur unveraendert angezeigt.
+    """
+    return abfrage(
+        """
+        SELECT id, erstellt_am, nachricht, gelesen, bewerbung_id
+        FROM benachrichtigung
+        WHERE interessent_id = %s
+        ORDER BY erstellt_am DESC
+        """,
+        [interessent_id],
+    )
+
+
+def benachrichtigungen_als_gelesen_markieren(interessent_id: int) -> None:
+    """Alle noch ungelesenen Benachrichtigungen dieses Interessenten als gelesen markieren.
+
+    Ueber `interessent_id` eingeschraenkt (Berechtigungspruefung, analog zu merken/
+    merken_entfernen) - ein Interessent kann so nie die Benachrichtigungen eines anderen
+    veraendern. Idempotent: ein wiederholter Aufruf (z. B. durch einen erneuten Streamlit-
+    Rerun auf derselben Seite) aendert nichts mehr, sobald bereits alles gelesen ist.
+    """
+    with transaktion() as cursor:
+        cursor.execute(
+            "UPDATE benachrichtigung SET gelesen = 1 WHERE interessent_id = %s AND gelesen = 0",
+            (interessent_id,),
+        )
+
+
 def bewerbung_anlegen(interessent_id: int, tier_id: int, notiz: str | None = None) -> int:
     """Die Trigger trg_bewerbung_pruefen pruefen Verfuegbarkeit und aktives Profil."""
     with transaktion() as cursor:

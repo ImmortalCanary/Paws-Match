@@ -67,6 +67,12 @@ BEGIN
     SET @pm_ist_admin = NULL;
     DELETE FROM vermittlung WHERE tier_id >= 9001 OR bewerbung_id >= 9001;
     DELETE FROM termin WHERE bewerbung_id >= 9001;
+    -- P6-7: benachrichtigung.bewerbung_id hat bewusst kein ON DELETE (Produktionsregel:
+    -- Bewerbungen werden nie geloescht) - fuer diese Testfixtures muss die Loeschreihenfolge
+    -- das selbst beruecksichtigen, sonst blockiert fk_benachrichtigung_bewerbung das DELETE
+    -- unten. interessent_id-Filter zusaetzlich, falls eine Benachrichtigung ausnahmsweise ohne
+    -- bewerbung_id angelegt wurde (aktuell nicht der Fall, aber robust gegen kuenftige Faelle).
+    DELETE FROM benachrichtigung WHERE bewerbung_id >= 9001 OR interessent_id >= 9001;
     DELETE FROM bewerbung WHERE id >= 9001 OR tier_id >= 9001 OR interessent_id >= 9001;
     DELETE FROM tier WHERE id >= 9001;
     DELETE FROM interessent WHERE id >= 9001;
@@ -240,6 +246,13 @@ SELECT 'Reservierung haengt an der Bewerbung', 'reserviert / 9005 / in_pruefung'
        t.status = 'reserviert' AND t.reserviert_fuer_bewerbung_id = 9005 AND b.status = 'in_pruefung'
 FROM tier t JOIN bewerbung b ON b.id = 9005 WHERE t.id = 9005;
 
+-- P6-7b (AP15): sp_reservieren benachrichtigt den richtigen Interessenten genau einmal.
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Reservieren benachrichtigt genau einmal den richtigen Interessenten (9007)', '1 / Interessent 9007',
+       CONCAT(COUNT(*), ' / Interessent ', MAX(interessent_id)),
+       COUNT(*) = 1 AND MAX(interessent_id) = 9007
+FROM benachrichtigung WHERE bewerbung_id = 9005 AND nachricht LIKE '%wurde fuer Ihre Bewerbung reserviert%';
+
 CALL test_erwarte_fehler('Reservieren: Tier schon reserviert', 'CALL sp_reservieren(9006, 1)', 'Reservierung in diesem Status nicht moeglich');
 CALL test_erwarte_fehler('Vermitteln: Tier fuer andere Bewerbung reserviert', 'CALL sp_vermitteln(9006, 1)', 'fuer eine andere Bewerbung reserviert');
 -- Bypass fuer den fail-closed Standort-Trigger (P0.2): beide folgenden Statements sind rohe
@@ -260,6 +273,23 @@ SELECT 'Nach dem Aufheben ist das Tier wieder frei', 'verfuegbar / -',
        CONCAT(status, ' / ', COALESCE(reserviert_fuer_bewerbung_id, '-')),
        status = 'verfuegbar' AND reserviert_fuer_bewerbung_id IS NULL
 FROM tier WHERE id = 9005;
+
+-- P6-7b (AP15): sp_reservierung_aufheben benachrichtigt denselben Interessenten erneut, genau
+-- einmal fuer dieses Ereignis.
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Aufheben benachrichtigt genau einmal den richtigen Interessenten (9007)', '1 / Interessent 9007',
+       CONCAT(COUNT(*), ' / Interessent ', MAX(interessent_id)),
+       COUNT(*) = 1 AND MAX(interessent_id) = 9007
+FROM benachrichtigung WHERE bewerbung_id = 9005 AND nachricht LIKE '%Reservierung%aufgehoben%';
+
+-- Insgesamt genau drei Benachrichtigungen fuer Bewerbung 9005: die generische "wird jetzt
+-- geprueft"-Meldung aus trg_bewerbung_benachrichtigen (offen -> in_pruefung durch sp_reservieren),
+-- plus die beiden expliziten Meldungen aus sp_reservieren/sp_reservierung_aufheben oben - keine
+-- davon doppelt, keine zusaetzliche unerwartete Zeile.
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Insgesamt genau drei Benachrichtigungen fuer Bewerbung 9005 (geprueft + Reservierung + Aufhebung)', '3',
+       CONCAT(COUNT(*)), COUNT(*) = 3
+FROM benachrichtigung WHERE bewerbung_id = 9005;
 
 -- 4b. Terminstatus (sp_termin_status_setzen, P6-5a). Eigene, von allen anderen Testfaellen
 -- unabhaengige Fixture (Tier/Interessent/Bewerbung 9014, Standort 1), damit dieser Block keine
@@ -366,11 +396,47 @@ SELECT 'Vermittlung: Tier, Bewerbung und Vermittlung korrekt', 'vermittelt / - /
        AND (SELECT COUNT(*) FROM vermittlung WHERE tier_id = 9001 AND bewerbung_id = 9001 AND mitarbeiter_id = 1) = 1
 FROM tier t JOIN bewerbung b ON b.id = 9001 WHERE t.id = 9001;
 
+-- P6-7b (AP12): genau ein Nachkontrolltermin, Datum = Vermittlungsdatum + einstellung.
+-- nachkontrolle_tage (aktuell 365), Status 'vorgeschlagen' (noch nicht mit dem Interessenten
+-- abgestimmt).
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Vermitteln erzeugt genau einen Nachkontrolltermin mit korrektem Datum', '1 / Datum passt / vorgeschlagen',
+       CONCAT(
+           (SELECT COUNT(*) FROM termin WHERE bewerbung_id = 9001 AND art = 'nachkontrolle'), ' / ',
+           IF((SELECT MAX(zeitpunkt) FROM termin WHERE bewerbung_id = 9001 AND art = 'nachkontrolle')
+              = DATE_ADD((SELECT vermittelt_am FROM vermittlung WHERE bewerbung_id = 9001),
+                         INTERVAL (SELECT wert FROM einstellung WHERE schluessel = 'nachkontrolle_tage') DAY),
+              'Datum passt', 'Datum falsch'), ' / ',
+           (SELECT MAX(status) FROM termin WHERE bewerbung_id = 9001 AND art = 'nachkontrolle')
+       ),
+       (SELECT COUNT(*) FROM termin WHERE bewerbung_id = 9001 AND art = 'nachkontrolle') = 1
+       AND (SELECT MAX(zeitpunkt) FROM termin WHERE bewerbung_id = 9001 AND art = 'nachkontrolle')
+           = DATE_ADD((SELECT vermittelt_am FROM vermittlung WHERE bewerbung_id = 9001),
+                      INTERVAL (SELECT wert FROM einstellung WHERE schluessel = 'nachkontrolle_tage') DAY)
+       AND (SELECT MAX(status) FROM termin WHERE bewerbung_id = 9001 AND art = 'nachkontrolle') = 'vorgeschlagen';
+
+-- P6-7b (AP15): genau eine "Vermittlung abgeschlossen"-Benachrichtigung, beim richtigen
+-- Interessenten (9001, nicht dem konkurrierenden/abgelehnten Interessenten 9002).
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Vermitteln benachrichtigt genau einmal ueber den Abschluss, beim richtigen Interessenten', '1 / Interessent 9001',
+       CONCAT(COUNT(*), ' / Interessent ', MAX(interessent_id)),
+       COUNT(*) = 1 AND MAX(interessent_id) = 9001
+FROM benachrichtigung WHERE bewerbung_id = 9001 AND nachricht LIKE '%Vermittlung%abgeschlossen%';
+
 INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
 SELECT 'Konkurrierende Bewerbung automatisch abgelehnt', 'abgelehnt, Notiz ergaenzt',
        CONCAT(status, ', ', COALESCE(notiz, '-')),
        status = 'abgelehnt' AND notiz LIKE 'Testnotiz | %anderweitig vermittelt%'
 FROM bewerbung WHERE id = 9002;
+
+-- P6-7b (AP15): der abgelehnte Mitbewerber (Interessent 9002, nicht 9001) bekommt seine eigene,
+-- korrekt zugeordnete Ablehnungs-Benachrichtigung - keine Vermischung zwischen den beiden
+-- Interessenten derselben Tier-Konkurrenz.
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Abgelehnter Mitbewerber wird korrekt (nicht der Gewinner) benachrichtigt', '1 / Interessent 9002',
+       CONCAT(COUNT(*), ' / Interessent ', MAX(interessent_id)),
+       COUNT(*) = 1 AND MAX(interessent_id) = 9002
+FROM benachrichtigung WHERE bewerbung_id = 9002 AND nachricht LIKE '%abgelehnt%';
 
 CALL test_erwarte_fehler('Vermitteln: Tier bereits vermittelt', 'CALL sp_vermitteln(9002, 1)', 'in diesem Status');
 CALL test_erwarte_fehler('Bewerbung auf vermitteltes Tier blockiert',
@@ -440,12 +506,39 @@ SELECT 'Grund "verstorben" setzt den eigenen Tierstatus (nicht nicht_vermittelba
        status, status = 'verstorben'
 FROM tier WHERE id = 9006;
 
+-- P6-7b (AP15/AP16): 'verstorben' erzeugt zwei getrennte Benachrichtigungen fuer den richtigen
+-- Interessenten (9008, Bewerbung 9008) - die normale "beendet (Grund: Verstorben)"-Meldung UND
+-- eine eigene, deutliche Zusatzmeldung (nicht nur eine Umformulierung derselben Zeile, siehe
+-- Auftrag). Keine Vermischung mit Interessent 9006/9007 (fruehere Vermittlungen desselben Tieres).
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Verstorben: normale Beenden-Meldung genau einmal, richtiger Interessent', '1 / Interessent 9008',
+       CONCAT(COUNT(*), ' / Interessent ', MAX(interessent_id)),
+       COUNT(*) = 1 AND MAX(interessent_id) = 9008
+FROM benachrichtigung
+WHERE bewerbung_id = 9008 AND nachricht LIKE '%wurde beendet (Grund: Verstorben)%';
+
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Verstorben: eigene, deutliche Zusatzmeldung genau einmal, richtiger Interessent', '1 / Interessent 9008',
+       CONCAT(COUNT(*), ' / Interessent ', MAX(interessent_id)),
+       COUNT(*) = 1 AND MAX(interessent_id) = 9008
+FROM benachrichtigung
+WHERE bewerbung_id = 9008 AND nachricht LIKE '%verstorben ist%' AND nachricht NOT LIKE '%Grund: Verstorben%';
+
 -- AP16: ein verstorbenes Tier muss wie jeder andere Nicht-'verfuegbar'-Status automatisch aus
 -- allen Matching-/Entdecken-Ergebnissen verschwinden (matching_vorschlaege filtert bereits auf
 -- status = 'verfuegbar', siehe 04_matching/03_matching_vorschlaege.sql - neue Regressionsabsicherung).
 INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
 SELECT 'Verstorbenes Tier erscheint nicht mehr in matching_vorschlaege', '0', CONCAT(COUNT(*)), COUNT(*) = 0
 FROM matching_vorschlaege WHERE tier_id = 9006;
+
+-- P6-7b (AP12): Tier 9006 wurde oben zweimal vermittelt (Bewerbung 9007 und, nach Rueckgabe,
+-- Bewerbung 9008) - jede der beiden Bewerbungen bekommt ihre eigene, genau eine Nachkontrolle
+-- (insgesamt 2 fuer dieses Tier, nicht mehr), kein Duplikat pro Bewerbung, keine Vermischung
+-- zwischen den beiden Vorgaengen.
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'Mehrfach vermitteltes Tier bekommt je Bewerbung genau eine Nachkontrolle (2 insgesamt)', '2',
+       CONCAT(COUNT(*)), COUNT(*) = 2
+FROM termin WHERE bewerbung_id IN (9007, 9008) AND art = 'nachkontrolle';
 
 -- 7. Loeschen und Anonymisieren
 CALL test_erwarte_fehler('Loeschen: ID NULL', 'CALL sp_interessent_loeschen(NULL, @erg)', 'positive Interessenten-ID');

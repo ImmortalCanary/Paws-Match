@@ -1,4 +1,5 @@
 -- Tier fuer eine konkrete Bewerbung reservieren.
+-- P6-7b (AP15): benachrichtigt den Interessenten ueber die neue Reservierung.
 USE paws_match;
 SET NAMES utf8mb4;
 
@@ -11,6 +12,7 @@ BEGIN
     DECLARE v_tier INT DEFAULT NULL;
     DECLARE v_interessent INT DEFAULT NULL;
     DECLARE v_tierstatus VARCHAR(30);
+    DECLARE v_tiername VARCHAR(80);
     DECLARE v_bewerbungsstatus VARCHAR(30);
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -28,7 +30,7 @@ BEGIN
     END IF;
 
     -- Gleiche Sperrreihenfolge wie in sp_vermitteln: erst das Tier, dann die Bewerbung.
-    SELECT status INTO v_tierstatus FROM tier WHERE id = v_tier FOR UPDATE;
+    SELECT status, name INTO v_tierstatus, v_tiername FROM tier WHERE id = v_tier FOR UPDATE;
     SELECT status, interessent_id INTO v_bewerbungsstatus, v_interessent
     FROM bewerbung WHERE id = p_bewerbung FOR UPDATE;
 
@@ -54,6 +56,14 @@ BEGIN
     UPDATE tier SET status = 'reserviert', reserviert_fuer_bewerbung_id = p_bewerbung WHERE id = v_tier;
     SET @pm_ist_admin = NULL;
     UPDATE bewerbung SET status = 'in_pruefung' WHERE id = p_bewerbung AND status = 'offen';
+
+    -- P6-7b (AP15): diese Stelle wird nur erreicht, wenn oben tatsaechlich v_tierstatus =
+    -- 'verfuegbar' war (sonst haette der Status-Check bereits signalisiert) - also immer eine
+    -- echte Neu-Reservierung, kein Mehrfachklick-Duplikat moeglich. Zusaetzlich zur generischen
+    -- Benachrichtigung aus trg_bewerbung_benachrichtigen (falls die Bewerbung dabei von 'offen'
+    -- auf 'in_pruefung' wechselt).
+    INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+    VALUES (v_interessent, p_bewerbung, CONCAT(v_tiername, ' wurde fuer Ihre Bewerbung reserviert.'));
 
     COMMIT;
 END$$

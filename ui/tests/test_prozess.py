@@ -47,6 +47,11 @@ def vorgang():
         cursor.execute("SET @pm_ist_admin = NULL")
         cursor.execute("DELETE FROM vermittlung WHERE tier_id = 9001")
         cursor.execute("DELETE FROM termin WHERE bewerbung_id = 9001")
+        # P6-7: benachrichtigung.bewerbung_id hat bewusst kein ON DELETE (Produktionsregel:
+        # Bewerbungen werden nie geloescht) - vor dem Loeschen der Testbewerbung muessen die
+        # waehrend des Tests erzeugten Benachrichtigungen (Reservieren/Vermitteln/Beenden/
+        # Terminstatus) zuerst weg, sonst blockiert fk_benachrichtigung_bewerbung.
+        cursor.execute("DELETE FROM benachrichtigung WHERE bewerbung_id = 9001 OR interessent_id = 9001")
         cursor.execute("DELETE FROM bewerbung WHERE id = 9001")
         cursor.execute("DELETE FROM tier WHERE id = 9001")
         cursor.execute("DELETE FROM interessent WHERE id = 9001")
@@ -209,3 +214,71 @@ def test_termin_status_setzen_fremder_interessent_wird_abgelehnt(vorgang) -> Non
     with pytest.raises(db.DatenbankFehler, match="gehoert nicht zu diesem Interessenten"):
         queries.termin_status_setzen(termin_id, "bestaetigt", interessent_id=int(fremder))
     assert queries.termine(bewerbung_id=vorgang["bewerbung_id"])[0]["status"] == "vorgeschlagen"
+
+
+# --- P6-7: queries.benachrichtigungen()/benachrichtigungen_als_gelesen_markieren() ---------
+
+
+def test_benachrichtigungen_end_to_end(vorgang) -> None:
+    """sp_reservieren erzeugt echte Benachrichtigungen fuer den richtigen Interessenten; die
+    Seite ui/seiten/benachrichtigungen.py liest sie ueber genau diese beiden Funktionen."""
+    queries.reservieren(vorgang["bewerbung_id"], vorgang["mitarbeiter_id"])
+
+    eintraege = queries.benachrichtigungen(vorgang["interessent_id"])
+    assert eintraege, "sp_reservieren sollte mindestens eine Benachrichtigung erzeugt haben"
+    assert all(e["gelesen"] == 0 for e in eintraege), "Neue Benachrichtigungen sind ungelesen"
+    assert any("reserviert" in e["nachricht"] for e in eintraege)
+
+    # Kein fremder Interessent bekommt diese Benachrichtigungen zu sehen.
+    fremder = db.ein_wert(
+        "SELECT id FROM interessent WHERE id <> %s AND aktiv = 1 LIMIT 1",
+        [vorgang["interessent_id"]],
+    )
+    if fremder is not None:
+        fremde_nachrichten = {e["nachricht"] for e in queries.benachrichtigungen(int(fremder))}
+        eigene_nachrichten = {e["nachricht"] for e in eintraege}
+        assert not (fremde_nachrichten & eigene_nachrichten), \
+            "Benachrichtigungen duerfen nicht bei einem anderen Interessenten auftauchen"
+
+    queries.benachrichtigungen_als_gelesen_markieren(vorgang["interessent_id"])
+    assert all(e["gelesen"] == 1 for e in queries.benachrichtigungen(vorgang["interessent_id"]))
+
+    # Wiederholter Aufruf ist idempotent (keine Fehler, keine Zustandsaenderung mehr noetig).
+    queries.benachrichtigungen_als_gelesen_markieren(vorgang["interessent_id"])
+    assert all(e["gelesen"] == 1 for e in queries.benachrichtigungen(vorgang["interessent_id"]))
+
+
+def test_benachrichtigungen_als_gelesen_markieren_betrifft_nur_eigene_zeilen(vorgang) -> None:
+    """Ein zweiter Interessent mit eigenen, ungelesenen Benachrichtigungen darf durch das
+    Markieren des ersten Interessenten nicht beeinflusst werden."""
+    anderer = db.ein_wert(
+        "SELECT id FROM interessent WHERE id <> %s AND aktiv = 1 LIMIT 1",
+        [vorgang["interessent_id"]],
+    )
+    if anderer is None:
+        pytest.skip("Es gibt keinen weiteren aktiven Interessenten")
+    anderer = int(anderer)
+
+    with db.transaktion() as cursor:
+        cursor.execute(
+            "INSERT INTO benachrichtigung (interessent_id, nachricht) VALUES (%s, 'Testnachricht fremd.')",
+            (anderer,),
+        )
+
+    try:
+        queries.reservieren(vorgang["bewerbung_id"], vorgang["mitarbeiter_id"])
+        queries.benachrichtigungen_als_gelesen_markieren(vorgang["interessent_id"])
+
+        eigene = queries.benachrichtigungen(vorgang["interessent_id"])
+        assert eigene and all(e["gelesen"] == 1 for e in eigene)
+
+        fremde = queries.benachrichtigungen(anderer)
+        fremde_test_zeile = [e for e in fremde if e["nachricht"] == "Testnachricht fremd."]
+        assert fremde_test_zeile and fremde_test_zeile[0]["gelesen"] == 0, \
+            "Das Markieren eines Interessenten darf keine fremden Zeilen veraendern"
+    finally:
+        with db.transaktion() as cursor:
+            cursor.execute(
+                "DELETE FROM benachrichtigung WHERE interessent_id = %s AND nachricht = 'Testnachricht fremd.'",
+                (anderer,),
+            )

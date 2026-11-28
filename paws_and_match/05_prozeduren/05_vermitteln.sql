@@ -4,6 +4,8 @@
 -- wird am Ende aufgeraeumt (siehe 05_reservieren.sql, ck_tier_reservierung).
 -- P6-5a: setzt zusaetzlich einen bestaetigten Gespraechs-/Kennenlerntermin fuer dieselbe Bewerbung
 -- voraus (siehe 09_termin_status_setzen.sql fuer den Statuswechsel auf 'bestaetigt').
+-- P6-7b (AP12/AP15): erzeugt idempotent genau einen Nachkontrolltermin (Datum = Vermittlungsdatum
+-- + einstellung.nachkontrolle_tage) und benachrichtigt den Interessenten.
 USE paws_match;
 SET NAMES utf8mb4;
 
@@ -16,8 +18,11 @@ BEGIN
     DECLARE v_tier INT DEFAULT NULL;
     DECLARE v_interessent INT DEFAULT NULL;
     DECLARE v_tierstatus VARCHAR(30);
+    DECLARE v_tiername VARCHAR(80);
     DECLARE v_reserviert INT DEFAULT NULL;
     DECLARE v_bewerbungsstatus VARCHAR(30);
+    DECLARE v_jetzt DATETIME DEFAULT NOW();
+    DECLARE v_nachkontrolle_tage INT DEFAULT NULL;
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -34,7 +39,7 @@ BEGIN
     END IF;
 
     -- Erst das Tier sperren, dann die Bewerbung (wie im Bewerbungs-Trigger), sonst drohen Deadlocks.
-    SELECT status, reserviert_fuer_bewerbung_id INTO v_tierstatus, v_reserviert
+    SELECT status, reserviert_fuer_bewerbung_id, name INTO v_tierstatus, v_reserviert, v_tiername
     FROM tier WHERE id = v_tier FOR UPDATE;
     SELECT status, interessent_id INTO v_bewerbungsstatus, v_interessent
     FROM bewerbung WHERE id = p_bewerbung FOR UPDATE;
@@ -83,8 +88,8 @@ BEGIN
     SET @pm_ist_admin = NULL;
     UPDATE bewerbung SET status = 'angenommen' WHERE id = p_bewerbung;
 
-    INSERT INTO vermittlung (bewerbung_id, tier_id, mitarbeiter_id)
-    VALUES (p_bewerbung, v_tier, p_mitarbeiter);
+    INSERT INTO vermittlung (bewerbung_id, tier_id, mitarbeiter_id, vermittelt_am)
+    VALUES (p_bewerbung, v_tier, p_mitarbeiter, v_jetzt);
 
     SET @pm_ist_admin = 1;
     UPDATE tier SET status = 'vermittelt', reserviert_fuer_bewerbung_id = NULL WHERE id = v_tier;
@@ -96,6 +101,26 @@ BEGIN
     WHERE tier_id = v_tier
       AND id <> p_bewerbung
       AND status IN ('offen', 'in_pruefung');
+
+    -- P6-7b (AP12): idempotent genau einen Nachkontrolltermin anlegen (Vermittlungsdatum +
+    -- einstellung.nachkontrolle_tage). Status bewusst 'vorgeschlagen' (Spalten-Default) statt
+    -- 'bestaetigt': der genaue Zeitpunkt in einem Jahr ist noch nicht mit dem Interessenten
+    -- abgestimmt, das soll naeher am Termin ueber sp_termin_status_setzen passieren wie bei jedem
+    -- anderen Terminvorschlag auch. Die WHERE NOT EXISTS ist eigentlich redundant (sp_vermitteln
+    -- kann wegen trg_vermittlung_pruefen je Bewerbung nur einmal erfolgreich laufen), aber vom
+    -- Auftrag ausdruecklich als explizite Absicherung verlangt.
+    SELECT wert INTO v_nachkontrolle_tage FROM einstellung WHERE schluessel = 'nachkontrolle_tage';
+
+    IF NOT EXISTS (SELECT 1 FROM termin WHERE bewerbung_id = p_bewerbung AND art = 'nachkontrolle') THEN
+        INSERT INTO termin (bewerbung_id, mitarbeiter_id, zeitpunkt, art)
+        VALUES (p_bewerbung, p_mitarbeiter, DATE_ADD(v_jetzt, INTERVAL v_nachkontrolle_tage DAY), 'nachkontrolle');
+    END IF;
+
+    -- P6-7b (AP15): eigene Benachrichtigung zur erfolgreichen Vermittlung (zusaetzlich zur
+    -- generischen "Bewerbung angenommen" aus trg_bewerbung_benachrichtigen und zur "neuer
+    -- Terminvorschlag"-Meldung aus trg_termin_benachrichtigen fuer die Nachkontrolle oben).
+    INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+    VALUES (v_interessent, p_bewerbung, CONCAT('Die Vermittlung fuer ', v_tiername, ' ist abgeschlossen.'));
 
     COMMIT;
 END$$

@@ -234,6 +234,22 @@ CREATE TABLE merkliste (
     CONSTRAINT fk_merkliste_tier FOREIGN KEY (tier_id) REFERENCES tier(id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Generische Stellschrauben des Tierheims (AP12), Vorbild: matching_einstellung
+-- (04_matching/03_matching_vorschlaege.sql) - selbes Muster (schluessel/wert/beschreibung),
+-- aber eigene Tabelle, da der Wertebereich hier keine Prozentzahl 0-100 ist, sondern z. B. eine
+-- Anzahl Tage. Wert bewusst INT (nicht DECIMAL wie bei matching_einstellung), weil
+-- "nachkontrolle_tage" eine Ganzzahl Tage ist und Backend Engineer (P6-7b) direkt per
+-- DATE_ADD(vermittelt_am, INTERVAL wert DAY) damit rechnet.
+CREATE TABLE einstellung (
+    schluessel VARCHAR(40) PRIMARY KEY,
+    wert INT NOT NULL,
+    beschreibung VARCHAR(200) NOT NULL,
+    CONSTRAINT ck_einstellung_wert CHECK (wert > 0)
+) ENGINE = InnoDB;
+
+INSERT INTO einstellung (schluessel, wert, beschreibung) VALUES
+    ('nachkontrolle_tage', 365, 'Tage nach einer Vermittlung, nach denen automatisch ein Nachkontrolltermin vorgeschlagen wird.');
+
 -- Bewerbung, Termin und Vermittlung sind Historie. Darum kein Cascade, Loeschen wird hier blockiert.
 CREATE TABLE bewerbung (
     id INT PRIMARY KEY AUTO_INCREMENT,
@@ -289,6 +305,32 @@ CREATE TABLE vermittlung (
         (beendet_am IS NULL AND beendigungsgrund IS NULL)
         OR (beendet_am IS NOT NULL AND beendigungsgrund IS NOT NULL)
     )
+) ENGINE = InnoDB;
+
+-- AP15 (context/CLAUDE_CODE_PRIORITAETEN.md herunterladen.md): Ereignis-Log, keine reine
+-- Statusanzeige - jede Zeile ist eine abgeschlossene, bereits fertig formulierte Benachrichtigung
+-- (Text wird von der schreibenden Prozedur/dem Trigger vorformuliert, siehe P6-7b), keine
+-- Logik/Uebersetzung im Frontend. Nur fuer Interessenten (AP15-Scope, keine Mitarbeiter-
+-- Benachrichtigungen gefordert). `bewerbung_id` ist bewusst NULLABLE: deckt alle in AP15
+-- genannten Ereignisse ab (Termin, Bewerbung, Reservierung, Vermittlung, verstorben haengen alle
+-- an einer bewerbung_id), erlaubt aber auch rein profilbezogene Benachrichtigungen ohne
+-- Bewerbungsbezug, ohne das Schema spaeter aendern zu muessen. Kein ON DELETE auf bewerbung_id
+-- (Historie, wird nie geloescht, siehe Kommentar an bewerbung oben) - wird also nie ausgeloest.
+-- Bewusst keine Ereignistyp-/Kategorie-Spalte (kein Ueberbau laut Vorgabe): AP15 verlangt nur
+-- Text, Zeitstempel, Empfaenger, Gelesen/Ungelesen - Frontend kann bei Bedarf ueber eine optionale
+-- `bewerbung_id` zum jeweiligen Tier/Termin verlinken. Spalte heisst `nachricht`, nicht `text`
+-- (TEXT ist ein SQL-Datentypname, als Spaltenname bewusst vermieden).
+CREATE TABLE benachrichtigung (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    interessent_id INT NOT NULL,
+    bewerbung_id INT NULL,
+    erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    nachricht VARCHAR(500) NOT NULL,
+    gelesen BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT fk_benachrichtigung_interessent FOREIGN KEY (interessent_id) REFERENCES interessent(id) ON DELETE CASCADE,
+    CONSTRAINT fk_benachrichtigung_bewerbung FOREIGN KEY (bewerbung_id) REFERENCES bewerbung(id),
+    CONSTRAINT ck_benachrichtigung_gelesen CHECK (gelesen IN (0, 1)),
+    INDEX idx_benachrichtigung_interessent (interessent_id, gelesen, erstellt_am)
 ) ENGINE = InnoDB;
 
 DELIMITER $$
@@ -424,6 +466,55 @@ BEGIN
           AND m.id = NEW.mitarbeiter_id
     ) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Mitarbeiter gehoert nicht zum Standort des Tieres dieser Bewerbung.';
+    END IF;
+END$$
+
+-- P6-7b (AP15): "neuer Terminvorschlag" fuer jede Terminart (auch die automatisch von
+-- sp_vermitteln angelegte Nachkontrolle, siehe 05_vermitteln.sql - bewusst nicht ausgenommen,
+-- ist fachlich ebenfalls ein neuer Terminvorschlag). AFTER INSERT statt in einer Prozedur, weil
+-- Termine weiterhin direkt per INSERT angelegt werden (siehe trg_termin_pruefen oben) - so greift
+-- die Benachrichtigung unabhaengig vom Schreibpfad. Natuerlich idempotent: ein INSERT erzeugt
+-- immer genau einen neuen Termin und damit genau eine Benachrichtigung, kein Wiederholungsrisiko.
+CREATE TRIGGER trg_termin_benachrichtigen
+AFTER INSERT ON termin
+FOR EACH ROW
+BEGIN
+    INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+    SELECT b.interessent_id, b.id,
+           CONCAT('Neuer Terminvorschlag fuer ', t.name, ': ',
+               CASE NEW.art
+                   WHEN 'gespraech' THEN 'Gespraech'
+                   WHEN 'kennenlernen' THEN 'Kennenlernen'
+                   ELSE 'Nachkontrolle'
+               END,
+               ' am ', DATE_FORMAT(NEW.zeitpunkt, '%d.%m.%Y um %H:%i Uhr'), '.')
+    FROM bewerbung b JOIN tier t ON t.id = b.tier_id
+    WHERE b.id = NEW.bewerbung_id;
+END$$
+
+-- P6-7b (AP15): "Bewerbung geprueft/angenommen/abgelehnt". AFTER UPDATE statt in jeder einzelnen
+-- Prozedur, weil bewerbung.status an mehreren Stellen direkt per UPDATE geaendert wird (sowohl aus
+-- ui/queries.py:bewerbung_status_setzen ohne eigene Prozedur, als auch intern in
+-- sp_reservieren/sp_vermitteln) - ein Trigger deckt alle Schreibpfade einheitlich ab, statt die
+-- Benachrichtigungslogik mehrfach zu duplizieren. 'zurueckgezogen' (Interessent zieht die eigene
+-- Bewerbung zurueck, z. B. sp_interessent_loeschen) ist bewusst ausgenommen - niemand muss ueber
+-- die eigene soeben ausgefuehrte Aktion benachrichtigt werden, und es steht auch nicht in der
+-- AP15-Ereignisliste. Idempotent per Bedingung OLD.status <> NEW.status: ein UPDATE, das den
+-- Status nicht tatsaechlich aendert (z. B. ein wiederholter Aufruf), erzeugt keine Zeile.
+CREATE TRIGGER trg_bewerbung_benachrichtigen
+AFTER UPDATE ON bewerbung
+FOR EACH ROW
+BEGIN
+    IF NEW.status <> OLD.status AND NEW.status IN ('in_pruefung', 'angenommen', 'abgelehnt') THEN
+        INSERT INTO benachrichtigung (interessent_id, bewerbung_id, nachricht)
+        VALUES (
+            NEW.interessent_id, NEW.id,
+            CASE NEW.status
+                WHEN 'in_pruefung' THEN 'Ihre Bewerbung wird jetzt geprueft.'
+                WHEN 'angenommen' THEN 'Ihre Bewerbung wurde angenommen.'
+                ELSE 'Ihre Bewerbung wurde abgelehnt.'
+            END
+        );
     END IF;
 END$$
 

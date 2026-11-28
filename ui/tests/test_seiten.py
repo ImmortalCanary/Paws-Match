@@ -25,7 +25,7 @@ ADMINKONTO = {
 }
 
 OEFFENTLICHE_SEITEN = ["start", "galerie", "anmelden", "fragebogen", "tierdetail"]
-INTERESSENTENSEITEN = ["matches", "fragebogen", "meine_bewerbungen", "merkliste"]
+INTERESSENTENSEITEN = ["matches", "fragebogen", "meine_bewerbungen", "merkliste", "benachrichtigungen"]
 INTERNE_SEITEN = ["mitarbeiter_uebersicht", "mitarbeiter_tiere", "mitarbeiter_prozess"]
 ADMINSEITEN = ["admin_matching", "admin_auswertung", "admin_konten"]
 
