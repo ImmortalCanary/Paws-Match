@@ -382,12 +382,38 @@ see that file and `team/tasks.md` phase "P6" for the full scope. DB-relevant cha
 - Object counts and `03_prozedur_tests.sql`'s test count were updated in sections 3 and 6
   accordingly (38 tables / 9 procedures / 13 triggers; 114 procedure tests).
 
+## 8e. Change log (2026-11-29): demo animal photos (P6-1 point 3, now implemented)
+
+- `tier.foto_url` (previously `NULL` on all 116 demo animals) is now populated for 25 of them,
+  using the AI-generated sample images delivered for this project (`context/*.webp`). Breed
+  catalogue (`tier_rasse`) and/or `tier.beschreibung` were matched against each image name;
+  only unambiguous, defensible matches were used (strict 1:1, no animal gets two photos). The
+  remaining 34 images had no matching catalogue breed/description (several catalogue breeds -
+  e.g. Jack Russell Terrier, Europaeisch Kurzhaar, Perserkatze, Hermelin, Sheltie, Texel,
+  Zebrafink, Agapornis - turned out to be unused by any of the 116 demo animals) and were left
+  unassigned rather than forced onto a loosely related animal; see `team/tasks.md` P8-2 for the
+  full assignment/non-assignment table. Added via appended `UPDATE` statements at the end of
+  `03_demo_daten/01_demo_profile.sql`, not by rewriting the existing `INSERT` tuples.
+- New local URL scheme for these images: `/app/static/tierfotos/<slug>.webp`, served by
+  Streamlit's own static-file serving (`server.enableStaticServing = true` in
+  `.streamlit/config.toml`, files under `ui/static/tierfotos/`), not an external hotlink.
+  `ui/bausteine.py`'s `foto_url_gueltig()` was extended to accept this one fixed local prefix in
+  addition to `http(s)://` URLs (still anchored, still requires a known image extension, no `..`
+  or extra `/` in the filename - closes the stored-XSS gap on `foto_url` noted in
+  `team/roadmap.md` without weakening it for this new case).
+- Since every currently stored photo is AI-generated, `tier_kopf()` shows a fixed "KI-generiertes
+  Bild" badge next to any displayed photo (not a new DB column/flag - would need one only if a
+  real, non-AI photo were ever added).
+
 ## 9. Known gaps / ideas (not implemented, ask before doing)
 
 - Stored but not used by matching: `tier_rasse` (58 catalogue rows since 8c/8d, seeded on all
   116 demo animals, purely descriptive), `interessent.erfahrung` (general experience),
-  `wohnform_id`, `haushaltsgroesse`, `foto_url`, `gewicht_kg`. For `tier_rasse`/`wohnform`/
+  `wohnform_id`, `haushaltsgroesse`, `gewicht_kg`. For `tier_rasse`/`wohnform`/
   `haushaltsgroesse` this is a decision, not an oversight (see 8a).
+- `foto_url` is likewise not matching-relevant (purely descriptive, same as above) but is no
+  longer unused: since 8e, 25 of 116 demo animals have it populated with an AI-generated demo
+  photo, served locally and shown with an AI-content badge in the UI (see 8e).
 - Garden and stairs are only hard criteria (no score contribution).
 - `matching_einstellung` holds only `mindestscore`; other magic numbers (the 0.5 reserve base,
   the 8 h reference in `Alltagsrhythmus`, the Levenshtein thresholds) are still in the SQL.

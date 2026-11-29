@@ -715,3 +715,45 @@ UPDATE tier SET groesse_id = 1, pflegeaufwand_id = 2, kleintiere_ok = 1 WHERE id
 UPDATE tier SET groesse_id = 2, pflegeaufwand_id = 2, kleintiere_ok = 1 WHERE id IN (103, 106);
 UPDATE tier SET groesse_id = 1, pflegeaufwand_id = 1, kleintiere_ok = 1 WHERE id BETWEEN 109 AND 116;
 
+-- Demo-Tierfotos (P6-1, Punkt 3 - bisher bewusst zurueckgestellt, siehe team/decisions.md
+-- 2026-11-26-Eintrag "Punkt 3 des Meeting-Auftrags P6-1 ... bewusst nicht umgesetzt"): 59 KI-
+-- generierte Beispielfotos lagen in context/ (von der Frontend-Rolle im Folgeauftrag nach
+-- ui/static/tierfotos/ verschoben/umbenannt und dort angezeigt, 25 davon zugeordnet). Zuordnung
+-- Bild->Tier erfolgte anhand tierart_id/rasse_id (tier_rasse, siehe
+-- 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql:97-129) und wo noetig zusaetzlich anhand
+-- des Freitexts in tier.beschreibung. Nur eindeutige, fachlich vertretbare Treffer wurden
+-- zugeordnet (1:1 - jedes Tier hoechstens ein Foto); mehrdeutige/Platzhalter-Faelle (z. B.
+-- mehrere Tiere derselben generischen Rasse ohne unterscheidendes Detail, Bildnamen ohne
+-- Entsprechung im Rassenkatalog/in der Beschreibung, oder zwei Farbvarianten-Bilder fuer
+-- dieselbe einzige passende Rasse) blieben bewusst unzugeordnet. foto_url-Wert folgt der mit dem
+-- Product Owner abgestimmten Slug-Konvention (Umlaute ae/oe/ue/ss, Klammern entfernt, Kleinschrift,
+-- Nicht-alphanumerische Zeichen zu einem Bindestrich) unter /app/static/tierfotos/<slug>.webp.
+-- Per UPDATE statt Umschreiben der INSERT-Tupel oben (Risiko von Spaltenversatz in den langen
+-- Mehrzeilern). Vollstaendige Zuordnungs- und Nichtzuordnungs-Tabelle: team/tasks.md (Eintrag
+-- Database & Matching Specialist, Tierfoto-Zuordnung).
+UPDATE tier SET foto_url = '/app/static/tierfotos/golden-retriever.webp' WHERE id = 16; -- Bello, Hund/Golden Retriever ("Golden Retriever.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/schlappohr-kaninchen.webp' WHERE id = 18; -- Hopsi, Kaninchen/Deutscher Widder ("Schlappohr-Kaninchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/labrador-mischling.webp' WHERE id = 21; -- Rex, Hund/Labrador Retriever ("Labrador-Mischling.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/schaeferhund-mischling.webp' WHERE id = 24; -- Finn, Hund/Deutscher Schaeferhund ("Schäferhund-Mischling.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/beagle.webp' WHERE id = 26; -- Buddy, Hund/Beagle ("Beagle.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/border-collie.webp' WHERE id = 31; -- Max2, Hund/Border Collie ("Border Collie.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/maine-coon-mischling.webp' WHERE id = 37; -- Mira, Katze/Maine Coon ("Maine-Coon-Mischling.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/britisch-kurzhaar-bkh.webp' WHERE id = 39; -- Simba, Katze/Britisch Kurzhaar ("Britisch Kurzhaar (BKH).webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/siamkatze.webp' WHERE id = 43; -- Felix2, Katze/Siamkatze ("Siamkatze.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/norwegische-waldkatze.webp' WHERE id = 45; -- Gizmo, Katze/Norwegische Waldkatze ("Norwegische Waldkatze.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/bengal-katze.webp' WHERE id = 47; -- Nemo2, Katze/Bengalkatze ("Bengal-Katze.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/zwergwidder.webp' WHERE id = 55; -- Karotte, Kaninchen/Zwergwidder ("Zwergwidder.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/scheckenkaninchen.webp' WHERE id = 59; -- Schnuffel, Kaninchen/Rheinischer Schecke ("Scheckenkaninchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/rexkaninchen.webp' WHERE id = 60; -- Muemmel, Kaninchen/Rex-Kaninchen ("Rexkaninchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/braunes-zwergkaninchen.webp' WHERE id = 61; -- Peter2, Kaninchen/Zwergkaninchen ("braunes Zwergkaninchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/us-teddy-meerschweinchen.webp' WHERE id = 71; -- Erdnuss, Meerschwein/Teddy ("US-Teddy-Meerschweinchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/glatthaar-meerschweinchen.webp' WHERE id = 74; -- Moehrle, Meerschwein/Glatthaar ("Glatthaar-Meerschweinchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/rosetten-meerschweinchen.webp' WHERE id = 76; -- Nussi2, Meerschwein/Rosetten-Meerschweinchen (Abessinier) ("Rosetten-Meerschweinchen.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/kanarienvogel.webp' WHERE id = 86; -- Hansi, Vogel/Kanarienvogel ("Kanarienvogel.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/nymphensittich.webp' WHERE id = 89; -- Sunny, Vogel/Nymphensittich ("Nymphensittich.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/blauer-wellensittich.webp' WHERE id = 93; -- Picco, Vogel/Wellensittich ("blauer Wellensittich.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/streifenkoepfige-bartagame.webp' WHERE id = 101; -- Spike, Reptil/Bartagame ("Streifenköpfige Bartagame.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/leopardgecko.webp' WHERE id = 102; -- Rango, Reptil/Leopardgecko ("Leopardgecko.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/griechische-landschildkroete.webp' WHERE id = 103; -- Draco, Reptil/Griechische Landschildkroete ("Griechische Landschildkröte.webp")
+UPDATE tier SET foto_url = '/app/static/tierfotos/schleier-kampffisch.webp' WHERE id = 110; -- Dory, Fisch/Siamesischer Kampffisch ("Schleier-Kampffisch.webp")
+

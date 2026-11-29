@@ -146,6 +146,7 @@ CSS = """
     margin-right: .3rem; font-weight: 600;
 }
 .pm-foto-wrap {
+    position: relative;
     width: 100%; height: 170px; border-radius: 14px; margin-bottom: .6rem; overflow: hidden;
 }
 .pm-foto {
@@ -153,6 +154,12 @@ CSS = """
     transition: transform .4s ease;
 }
 .pm-foto-wrap:hover .pm-foto { transform: scale(1.06); }
+.pm-foto-ki {
+    position: absolute; right: .5rem; bottom: .5rem; z-index: 1;
+    background: rgba(43, 36, 32, .6); color: #FFF8EF;
+    font-size: .66rem; font-weight: 600; letter-spacing: .01em; line-height: 1.3;
+    padding: .18rem .55rem; border-radius: 999px;
+}
 .pm-foto-leer {
     width: 100%; height: 170px; border-radius: 14px; margin-bottom: .6rem;
     background: var(--pm-surface-alt); display: flex; align-items: center; justify-content: center;
@@ -258,6 +265,16 @@ _PFOTEN_SVG = (
 BILD_ENDUNGEN = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp", ".svg")
 _FOTO_URL_MUSTER = re.compile(r"^https?://[^\s<>\"']+$", re.IGNORECASE)
 
+# Zusaetzlich zu http(s)-URLs erlaubtes, eng gefasstes lokales Schema fuer die 25
+# KI-generierten Demo-Tierfotos (siehe paws_and_match/03_demo_daten/01_demo_profile.sql,
+# Abschnitt "Demo-Tierfotos"): Streamlit liefert Dateien aus ui/static/ unter
+# /app/static/... aus (enableStaticServing in .streamlit/config.toml). Genau dieses eine
+# Praefix ist erlaubt, kein beliebiger lokaler Pfad - die Zeichenklasse laesst weder "/"
+# noch ".." im Dateinamen zu, Pfad-Traversal ist damit ausgeschlossen, ohne die
+# Sicherheitsabsicht von foto_url_gueltig (keine Attributumgehung, keine beliebigen URLs)
+# aufzuweichen.
+_FOTO_URL_LOKAL_MUSTER = re.compile(r"^/app/static/tierfotos/[A-Za-z0-9._-]+$")
+
 
 _EMAIL_MUSTER = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
@@ -279,19 +296,28 @@ def email_gueltig(email: str | None) -> bool:
 def foto_url_gueltig(url: str | None) -> bool:
     """Grobe Plausibilitaetspruefung fuer Bild-Adressen.
 
-    Erlaubt nur http(s)-URLs ohne Leerzeichen/Anfuehrungszeichen/Winkelklammern (die fuer
-    einen Angriff auf das umgebende HTML-Attribut noetig waeren), die auf eine bekannte
-    Bildendung enden (ein Query-String oder Textanker danach ist erlaubt). Ein leerer Wert
-    gilt als gueltig (kein Foto). Dies ist reine Oberflaechen-Validierung, keine Fachregel -
-    es gibt dafuer keinen CHECK-Constraint in der Datenbank.
+    Erlaubt zwei Formen, beide muessen zusaetzlich auf eine bekannte Bildendung enden
+    (BILD_ENDUNGEN):
+    - http(s)-URLs ohne Leerzeichen/Anfuehrungszeichen/Winkelklammern (die fuer einen
+      Angriff auf das umgebende HTML-Attribut noetig waeren); ein Query-String oder
+      Textanker danach ist hier erlaubt.
+    - das eine, fest definierte lokale Praefix /app/static/tierfotos/<dateiname> fuer die
+      per enableStaticServing ausgelieferten Demo-Tierfotos (siehe
+      _FOTO_URL_LOKAL_MUSTER). Kein Query-String/Anker, kein "/" oder ".." im Dateinamen -
+      Pfad-Traversal oder ein Sprung auf ein anderes Verzeichnis ist damit ausgeschlossen.
+
+    Ein leerer Wert gilt als gueltig (kein Foto). Dies ist reine Oberflaechen-Validierung,
+    keine Fachregel - es gibt dafuer keinen CHECK-Constraint in der Datenbank.
     """
     if not url or not url.strip():
         return True
     url = url.strip()
-    if not _FOTO_URL_MUSTER.match(url):
-        return False
-    pfad = url.split("?", 1)[0].split("#", 1)[0]
-    return pfad.lower().endswith(BILD_ENDUNGEN)
+    if _FOTO_URL_MUSTER.match(url):
+        pfad = url.split("?", 1)[0].split("#", 1)[0]
+        return pfad.lower().endswith(BILD_ENDUNGEN)
+    if _FOTO_URL_LOKAL_MUSTER.match(url) and ".." not in url:
+        return url.lower().endswith(BILD_ENDUNGEN)
+    return False
 
 
 def stil_laden() -> None:
@@ -378,13 +404,22 @@ def tier_kopf(zeile: dict[str, Any]) -> None:
     (mitarbeiter_tiere.py) erneut angewendet, und der Wert wird escaped, bevor er in rohes
     HTML eingebettet wird. So bleibt die Anzeige auch dann sicher, wenn bereits ungueltige
     Werte in der Datenbank stehen (Altdaten, direkte DB-Aenderung o. Ae.) - gespeicherter XSS
-    ueber foto_url ist damit an zwei Stellen abgedeckt, nicht nur beim Speichern.
+    ueber foto_url ist damit an zwei Stellen abgedeckt, nicht nur beim Speichern (gilt
+    gleichermassen fuer http(s)- wie fuer lokale /app/static/-Pfade, siehe
+    foto_url_gueltig()).
+
+    KI-Kennzeichnung: alle derzeit hinterlegten Demo-Fotos sind KI-generiert (siehe
+    paws_and_match/03_demo_daten/01_demo_profile.sql) - deshalb bekommt jedes tatsaechlich
+    angezeigte Foto pauschal das Badge "KI-generiertes Bild", statt das je Tier in der DB zu
+    unterscheiden. Kaemen spaeter echte Fotos hinzu, bräuchte es dafuer eine eigene Spalte
+    (z. B. tier.foto_ist_ki) und eine Fallunterscheidung hier - aktuell nicht erforderlich.
     """
     foto = zeile.get("foto_url")
     if foto and foto_url_gueltig(foto):
         st.markdown(
             f'<div class="pm-foto-wrap"><img class="pm-foto" '
-            f'src="{html.escape(foto.strip(), quote=True)}"></div>',
+            f'src="{html.escape(foto.strip(), quote=True)}">'
+            '<span class="pm-foto-ki">KI-generiertes Bild</span></div>',
             unsafe_allow_html=True,
         )
     else:
