@@ -715,45 +715,165 @@ UPDATE tier SET groesse_id = 1, pflegeaufwand_id = 2, kleintiere_ok = 1 WHERE id
 UPDATE tier SET groesse_id = 2, pflegeaufwand_id = 2, kleintiere_ok = 1 WHERE id IN (103, 106);
 UPDATE tier SET groesse_id = 1, pflegeaufwand_id = 1, kleintiere_ok = 1 WHERE id BETWEEN 109 AND 116;
 
--- Demo-Tierfotos (P6-1, Punkt 3 - bisher bewusst zurueckgestellt, siehe team/decisions.md
--- 2026-11-26-Eintrag "Punkt 3 des Meeting-Auftrags P6-1 ... bewusst nicht umgesetzt"): 59 KI-
--- generierte Beispielfotos lagen in context/ (von der Frontend-Rolle im Folgeauftrag nach
--- ui/static/tierfotos/ verschoben/umbenannt und dort angezeigt, 25 davon zugeordnet). Zuordnung
--- Bild->Tier erfolgte anhand tierart_id/rasse_id (tier_rasse, siehe
--- 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql:97-129) und wo noetig zusaetzlich anhand
--- des Freitexts in tier.beschreibung. Nur eindeutige, fachlich vertretbare Treffer wurden
--- zugeordnet (1:1 - jedes Tier hoechstens ein Foto); mehrdeutige/Platzhalter-Faelle (z. B.
--- mehrere Tiere derselben generischen Rasse ohne unterscheidendes Detail, Bildnamen ohne
--- Entsprechung im Rassenkatalog/in der Beschreibung, oder zwei Farbvarianten-Bilder fuer
--- dieselbe einzige passende Rasse) blieben bewusst unzugeordnet. foto_url-Wert folgt der mit dem
--- Product Owner abgestimmten Slug-Konvention (Umlaute ae/oe/ue/ss, Klammern entfernt, Kleinschrift,
--- Nicht-alphanumerische Zeichen zu einem Bindestrich) unter /app/static/tierfotos/<slug>.webp.
--- Per UPDATE statt Umschreiben der INSERT-Tupel oben (Risiko von Spaltenversatz in den langen
--- Mehrzeilern). Vollstaendige Zuordnungs- und Nichtzuordnungs-Tabelle: team/tasks.md (Eintrag
--- Database & Matching Specialist, Tierfoto-Zuordnung).
-UPDATE tier SET foto_url = '/app/static/tierfotos/golden-retriever.webp' WHERE id = 16; -- Bello, Hund/Golden Retriever ("Golden Retriever.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/schlappohr-kaninchen.webp' WHERE id = 18; -- Hopsi, Kaninchen/Deutscher Widder ("Schlappohr-Kaninchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/labrador-mischling.webp' WHERE id = 21; -- Rex, Hund/Labrador Retriever ("Labrador-Mischling.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/schaeferhund-mischling.webp' WHERE id = 24; -- Finn, Hund/Deutscher Schaeferhund ("Schäferhund-Mischling.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/beagle.webp' WHERE id = 26; -- Buddy, Hund/Beagle ("Beagle.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/border-collie.webp' WHERE id = 31; -- Max2, Hund/Border Collie ("Border Collie.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/maine-coon-mischling.webp' WHERE id = 37; -- Mira, Katze/Maine Coon ("Maine-Coon-Mischling.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/britisch-kurzhaar-bkh.webp' WHERE id = 39; -- Simba, Katze/Britisch Kurzhaar ("Britisch Kurzhaar (BKH).webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/siamkatze.webp' WHERE id = 43; -- Felix2, Katze/Siamkatze ("Siamkatze.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/norwegische-waldkatze.webp' WHERE id = 45; -- Gizmo, Katze/Norwegische Waldkatze ("Norwegische Waldkatze.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/bengal-katze.webp' WHERE id = 47; -- Nemo2, Katze/Bengalkatze ("Bengal-Katze.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/zwergwidder.webp' WHERE id = 55; -- Karotte, Kaninchen/Zwergwidder ("Zwergwidder.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/scheckenkaninchen.webp' WHERE id = 59; -- Schnuffel, Kaninchen/Rheinischer Schecke ("Scheckenkaninchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/rexkaninchen.webp' WHERE id = 60; -- Muemmel, Kaninchen/Rex-Kaninchen ("Rexkaninchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/braunes-zwergkaninchen.webp' WHERE id = 61; -- Peter2, Kaninchen/Zwergkaninchen ("braunes Zwergkaninchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/us-teddy-meerschweinchen.webp' WHERE id = 71; -- Erdnuss, Meerschwein/Teddy ("US-Teddy-Meerschweinchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/glatthaar-meerschweinchen.webp' WHERE id = 74; -- Moehrle, Meerschwein/Glatthaar ("Glatthaar-Meerschweinchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/rosetten-meerschweinchen.webp' WHERE id = 76; -- Nussi2, Meerschwein/Rosetten-Meerschweinchen (Abessinier) ("Rosetten-Meerschweinchen.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/kanarienvogel.webp' WHERE id = 86; -- Hansi, Vogel/Kanarienvogel ("Kanarienvogel.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/nymphensittich.webp' WHERE id = 89; -- Sunny, Vogel/Nymphensittich ("Nymphensittich.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/blauer-wellensittich.webp' WHERE id = 93; -- Picco, Vogel/Wellensittich ("blauer Wellensittich.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/streifenkoepfige-bartagame.webp' WHERE id = 101; -- Spike, Reptil/Bartagame ("Streifenköpfige Bartagame.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/leopardgecko.webp' WHERE id = 102; -- Rango, Reptil/Leopardgecko ("Leopardgecko.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/griechische-landschildkroete.webp' WHERE id = 103; -- Draco, Reptil/Griechische Landschildkroete ("Griechische Landschildkröte.webp")
-UPDATE tier SET foto_url = '/app/static/tierfotos/schleier-kampffisch.webp' WHERE id = 110; -- Dory, Fisch/Siamesischer Kampffisch ("Schleier-Kampffisch.webp")
+-- Bildverwaltung, volle Ueberarbeitung (docs/image-management-plan.md, Product-Owner-Freigabe
+-- 2026-11-29, loest den vorigen P6-1-Punkt-3-Stand ab): tier.foto_url wird durch die Tabelle
+-- tier_bild ersetzt (01_grundlage/03_tabellen_anlegen.sql). Von den 59 KI-generierten Demofotos
+-- waren bisher 25 einem Tier zugeordnet (unten migriert, unveraendert), 34 lagen noch in
+-- context/. Mit der jetzt vom Product Owner freigegebenen Rassenkatalog-Erweiterung (Gruppe C,
+-- 02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql:59-73) und ohne die bisherige 1:1-Regel
+-- "jedes Foto nur einmal" sind davon 33 weitere zuordenbar (nur "Kornnatter.webp" bleibt mangels
+-- eines weiteren, noch nicht abgebildeten Reptils unzugeordnet) - macht zusammen 58/116 Tiere
+-- (50 %) mit Bild. Reihenfolge je Abschnitt: (1) rasse_id-Anpassungen an austauschbaren
+-- Fuell-Tieren, damit die Rasse zum jeweiligen Foto passt, (2) beschreibung-Anpassungen (nur
+-- sichtbare Merkmale: Rasse/Art/Fellfarbe, keine erfundenen Charakter-/Gesundheits-/
+-- Erfahrungsangaben), (3) tier_bild-Migration (25 Bestand + 33 neu), (4) foto_url-Spalte
+-- entfernen. Keine der testkritischen Tier-IDs (team/tasks.md, Datenbank & Matching-Rolle,
+-- Bildabdeckung P9) wird hier in Name/Rasse/Attributen veraendert - 06_ausgabe wie gewohnt.
+
+-- (1) Rasse-Feinschliff: austauschbare Fuell-Tiere bekommen die Rasse, die zum jetzt zugeordneten
+-- Foto passt. Reine Fachkorrektur (Rasse <-> Bild), keine Matching-relevante Spalte betroffen
+-- (rasse_id ist rein beschreibend, siehe ENTWICKLUNG.md Abschnitt 8a/9).
+UPDATE tier SET rasse_id = 1 WHERE id IN (34); -- Elvis: Boxer -> Mischling (Malteser-/Havaneser-Mix-Foto)
+UPDATE tier SET rasse_id = 5 WHERE id IN (35); -- Cooper: Dackel -> Jack Russell Terrier
+UPDATE tier SET rasse_id = 15 WHERE id IN (40, 44, 49); -- Loki/Smilla/Jonny -> Europaeisch Kurzhaar (3 Farbvarianten-Fotos)
+UPDATE tier SET rasse_id = 28 WHERE id IN (66); -- Juma: Farbenzwerg -> Zwergkaninchen (schwarz)
+UPDATE tier SET rasse_id = 31 WHERE id IN (68); -- Spotti: Loewenkopf -> Hermelin-Kaninchen
+UPDATE tier SET rasse_id = 35 WHERE id IN (80); -- Moppel: Mischling -> Glatthaar (Crested-Typ, teilt sich die Rasse mit Moehrle/74)
+UPDATE tier SET rasse_id = 38 WHERE id IN (79); -- Fiete: Mischling -> Sheltie
+UPDATE tier SET rasse_id = 40 WHERE id IN (81); -- Pfeffer: Mischling -> Teddy (Rex-Typ, teilt sich die Rasse mit 71/73/82)
+UPDATE tier SET rasse_id = 43 WHERE id IN (90); -- Rio2: Mischling/unbekannte Art -> Wellensittich
+UPDATE tier SET rasse_id = 46 WHERE id IN (87); -- Kiwi2: Kanarienvogel -> Zebrafink
+UPDATE tier SET rasse_id = 47 WHERE id IN (97); -- Nemo3: Kanarienvogel -> Agapornis (Rosenkoepfchen)
+UPDATE tier SET rasse_id = 59 WHERE id IN (105); -- Yoshi: Bartagame -> Gruener Leguan
+UPDATE tier SET rasse_id = 61 WHERE id IN (106); -- Smaug: Griechische Landschildkroete -> Koenigspython
+UPDATE tier SET rasse_id = 62 WHERE id IN (107); -- Ziggy: unbekannte Art -> Regenbogenboa
+UPDATE tier SET rasse_id = 63 WHERE id IN (104); -- Pascal: Leopardgecko -> Kronengecko
+UPDATE tier SET rasse_id = 64 WHERE id IN (108); -- Elliot: Bartagame -> Jemenchamaeleon
+UPDATE tier SET rasse_id = 65 WHERE id IN (109); -- Nemo: Guppy -> Neonsalmler
+UPDATE tier SET rasse_id = 66 WHERE id IN (112, 113); -- Finn/Splash: Guppy/Kampffisch -> Panzerwels (2 Fotos: Panzerwels.webp + "Roter von Rio.webp", siehe (3))
+UPDATE tier SET rasse_id = 67 WHERE id IN (111); -- Bubbles: Goldfisch -> Platy
+UPDATE tier SET rasse_id = 68 WHERE id IN (114); -- Marlin: Goldfisch -> Zebra-Harnischwels
+UPDATE tier SET rasse_id = 69 WHERE id IN (115); -- Coral: Guppy -> Skalar (Segelflossler)
+UPDATE tier SET rasse_id = 70 WHERE id IN (116); -- Nori: unbekannte Art -> Zwergbuntbarsch
+UPDATE tier SET rasse_id = 71 WHERE id IN (52); -- Yoda: Russisch Blau -> Birma-Katze
+UPDATE tier SET rasse_id = 72 WHERE id IN (95); -- Kolibri: Kakadu -> Katharinasittich
+UPDATE tier SET rasse_id = 73 WHERE id IN (96); -- Pauli: Kakadu -> Bourkesittich
+-- id 94 (Mango) bleibt rasse_id 42 "Mischling / unbekannte Art" (Product-Owner-Vorgabe: das
+-- zugeordnete Foto zeigt eine kleine Sittich-Art ohne eindeutigen Katalog-Treffer, "Ziegensittich"
+-- nur als umgangssprachliche Erwaehnung in der Beschreibung, nicht als eigene Rasse/Art).
+-- ids 32/33/56/63 behalten ebenfalls ihre bisherige rasse_id (Mischling Hund bzw. Mischling
+-- Kaninchen) - das jeweils neu zugeordnete Foto ist eine Variante derselben Rasse, keine andere.
+
+-- (2) Beschreibung: nur sichtbare Merkmale ergaenzt/korrigiert (Rasse, Art, Fellfarbe/-struktur),
+-- keine Charakter-, Gesundheits- oder Erfahrungsangaben (die bleiben unveraendert bzw. generisch,
+-- wie bisher - nicht aus dem Foto ableitbar).
+UPDATE tier SET beschreibung = 'Fiktiver Sennenhund-Mischling.' WHERE id = 32;
+UPDATE tier SET beschreibung = 'Fiktiver Malteser- oder Havaneser-Mix.' WHERE id = 34;
+UPDATE tier SET beschreibung = 'Fiktiver Jack Russell Terrier.' WHERE id = 35;
+UPDATE tier SET beschreibung = 'Fiktive Europaeische Kurzhaar, dreifarbig (Glueckskatze-Zeichnung).' WHERE id = 40;
+UPDATE tier SET beschreibung = 'Fiktive Europaeische Kurzhaar, rot getigert.' WHERE id = 44;
+UPDATE tier SET beschreibung = 'Fiktive Europaeische Kurzhaar, schwarz.' WHERE id = 49;
+UPDATE tier SET beschreibung = 'Fiktive Birma-Katze.' WHERE id = 52;
+UPDATE tier SET beschreibung = 'Fiktiver Thueringer-Mix (Kaninchen).' WHERE id = 56;
+UPDATE tier SET beschreibung = 'Fiktives Angora-Mischlingskaninchen.' WHERE id = 63;
+UPDATE tier SET beschreibung = 'Fiktives Zwergkaninchen, schwarz.' WHERE id = 66;
+UPDATE tier SET beschreibung = 'Fiktives Hermelin-Kaninchen.' WHERE id = 68;
+UPDATE tier SET beschreibung = 'Fiktives Sheltie-Meerschweinchen.' WHERE id = 79;
+UPDATE tier SET beschreibung = 'Fiktives Crested-Meerschweinchen (Glatthaar-Typ mit Kopfrosette).' WHERE id = 80;
+UPDATE tier SET beschreibung = 'Fiktives Rex-Meerschweinchen (dichtes, gelocktes Fell).' WHERE id = 81;
+UPDATE tier SET beschreibung = 'Fiktiver Zebrafink.' WHERE id = 87;
+UPDATE tier SET beschreibung = 'Fiktiver Wellensittich, gruen-gelb.' WHERE id = 90;
+UPDATE tier SET beschreibung = 'Fiktiver kleiner Sittich unbekannter Art, im Volksmund teils als "Ziegensittich" bezeichnet.' WHERE id = 94;
+UPDATE tier SET beschreibung = 'Fiktiver Katharinasittich.' WHERE id = 95;
+UPDATE tier SET beschreibung = 'Fiktiver Bourkesittich.' WHERE id = 96;
+UPDATE tier SET beschreibung = 'Fiktiver Agapornis (Rosenkoepfchen).' WHERE id = 97;
+UPDATE tier SET beschreibung = 'Fiktiver Jung-Kronengecko.' WHERE id = 104;
+UPDATE tier SET beschreibung = 'Fiktiver Jung-Gruener Leguan.' WHERE id = 105;
+UPDATE tier SET beschreibung = 'Fiktiver Koenigspython.' WHERE id = 106;
+UPDATE tier SET beschreibung = 'Fiktive Regenbogenboa.' WHERE id = 107;
+UPDATE tier SET beschreibung = 'Fiktives Jemenchamaeleon.' WHERE id = 108;
+UPDATE tier SET beschreibung = 'Fiktiver Neonsalmler, braucht eingefahrenes Aquarium.' WHERE id = 109;
+UPDATE tier SET beschreibung = 'Fiktiver Platy.' WHERE id = 111;
+UPDATE tier SET beschreibung = 'Fiktiver Panzerwels (Corydoras-Typ).' WHERE id = 112;
+UPDATE tier SET beschreibung = 'Fiktiver Panzerwels (Corydoras-Typ), Jungtier.' WHERE id = 113;
+UPDATE tier SET beschreibung = 'Fiktiver Zebra-Harnischwels.' WHERE id = 114;
+UPDATE tier SET beschreibung = 'Fiktiver Skalar (Segelflossler).' WHERE id = 115;
+UPDATE tier SET beschreibung = 'Fiktiver Zwergbuntbarsch.' WHERE id = 116;
+
+-- (3) tier_bild-Migration: 25 bisherige P8-2-Zuordnungen (unveraendert uebernommen, vorher per
+-- UPDATE tier SET foto_url = ... gesetzt) plus 33 neu zugeordnete Fotos aus context/ (siehe (1)).
+-- speicher_schluessel-Format wie vereinbart: <tierart-ordner>/<slug>.<endung> (Tierart-Ordner
+-- ASCII/Kleinbuchstaben: hund, katze, kaninchen, meerschwein, vogel, reptil, fisch). Die
+-- Original-Bilddateien liegen fachlich entweder noch in context/ oder bereits unter
+-- ui/static/tierfotos/ (Namen der 25 Bestandszuordnungen bereits in der dort vom Frontend
+-- verwendeten Slug-Form) - das physische Verschieben nach assets/images/animals/<tierart-ordner>/
+-- macht die Frontend-Rolle; groesse_bytes ist die tatsaechliche Dateigroesse der Quelldatei
+-- (per ls -la ermittelt). ist_ki_generiert = 1 fuer alle (keine echten Tierfotos im Demobestand),
+-- hochgeladen_von = NULL (kein Mitarbeiter-Upload, Seed-Daten), hochgeladen_am = Datum dieser
+-- Migration (nicht das urspruengliche P8-2-Datum, das wurde nicht separat dokumentiert).
+INSERT INTO tier_bild (tier_id, speicher_schluessel, content_type, groesse_bytes, ist_ki_generiert, hochgeladen_von, hochgeladen_am) VALUES
+    -- 25 migrierte Bestandszuordnungen (P8-2), unveraendert
+    (16, 'hund/golden-retriever.webp', 'image/webp', 168134, 1, NULL, '2026-11-29 00:00:00'),
+    (18, 'kaninchen/schlappohr-kaninchen.webp', 'image/webp', 342862, 1, NULL, '2026-11-29 00:00:00'),
+    (21, 'hund/labrador-mischling.webp', 'image/webp', 203040, 1, NULL, '2026-11-29 00:00:00'),
+    (24, 'hund/schaeferhund-mischling.webp', 'image/webp', 220748, 1, NULL, '2026-11-29 00:00:00'),
+    (26, 'hund/beagle.webp', 'image/webp', 270098, 1, NULL, '2026-11-29 00:00:00'),
+    (31, 'hund/border-collie.webp', 'image/webp', 230746, 1, NULL, '2026-11-29 00:00:00'),
+    (37, 'katze/maine-coon-mischling.webp', 'image/webp', 166524, 1, NULL, '2026-11-29 00:00:00'),
+    (39, 'katze/britisch-kurzhaar-bkh.webp', 'image/webp', 395074, 1, NULL, '2026-11-29 00:00:00'),
+    (43, 'katze/siamkatze.webp', 'image/webp', 141732, 1, NULL, '2026-11-29 00:00:00'),
+    (45, 'katze/norwegische-waldkatze.webp', 'image/webp', 142570, 1, NULL, '2026-11-29 00:00:00'),
+    (47, 'katze/bengal-katze.webp', 'image/webp', 205338, 1, NULL, '2026-11-29 00:00:00'),
+    (55, 'kaninchen/zwergwidder.webp', 'image/webp', 234448, 1, NULL, '2026-11-29 00:00:00'),
+    (59, 'kaninchen/scheckenkaninchen.webp', 'image/webp', 298936, 1, NULL, '2026-11-29 00:00:00'),
+    (60, 'kaninchen/rexkaninchen.webp', 'image/webp', 288744, 1, NULL, '2026-11-29 00:00:00'),
+    (61, 'kaninchen/braunes-zwergkaninchen.webp', 'image/webp', 228492, 1, NULL, '2026-11-29 00:00:00'),
+    (71, 'meerschwein/us-teddy-meerschweinchen.webp', 'image/webp', 384356, 1, NULL, '2026-11-29 00:00:00'),
+    (74, 'meerschwein/glatthaar-meerschweinchen.webp', 'image/webp', 153314, 1, NULL, '2026-11-29 00:00:00'),
+    (76, 'meerschwein/rosetten-meerschweinchen.webp', 'image/webp', 189680, 1, NULL, '2026-11-29 00:00:00'),
+    (86, 'vogel/kanarienvogel.webp', 'image/webp', 329680, 1, NULL, '2026-11-29 00:00:00'),
+    (89, 'vogel/nymphensittich.webp', 'image/webp', 245508, 1, NULL, '2026-11-29 00:00:00'),
+    (93, 'vogel/blauer-wellensittich.webp', 'image/webp', 312384, 1, NULL, '2026-11-29 00:00:00'),
+    (101, 'reptil/streifenkoepfige-bartagame.webp', 'image/webp', 383054, 1, NULL, '2026-11-29 00:00:00'),
+    (102, 'reptil/leopardgecko.webp', 'image/webp', 344350, 1, NULL, '2026-11-29 00:00:00'),
+    (103, 'reptil/griechische-landschildkroete.webp', 'image/webp', 454140, 1, NULL, '2026-11-29 00:00:00'),
+    (110, 'fisch/schleier-kampffisch.webp', 'image/webp', 237558, 1, NULL, '2026-11-29 00:00:00'),
+    -- 33 neu zugeordnete Fotos (Gruppe A/B/C + 3 vom Product Owner freigegebene unklare Faelle)
+    (32, 'hund/sennenhund-mischling.webp', 'image/webp', 286660, 1, NULL, '2026-11-29 00:00:00'),
+    (33, 'hund/mischling.webp', 'image/webp', 274798, 1, NULL, '2026-11-29 00:00:00'),
+    (34, 'hund/malteser-oder-havaneser-mix.webp', 'image/webp', 256724, 1, NULL, '2026-11-29 00:00:00'),
+    (35, 'hund/jack-russell-terrier.webp', 'image/webp', 295170, 1, NULL, '2026-11-29 00:00:00'),
+    (40, 'katze/dreifarbige-glueckskatze.webp', 'image/webp', 162888, 1, NULL, '2026-11-29 00:00:00'),
+    (44, 'katze/rot-getigerte-europaeische-kurzhaar.webp', 'image/webp', 167290, 1, NULL, '2026-11-29 00:00:00'),
+    (49, 'katze/schwarze-europaeische-kurzhaar.webp', 'image/webp', 138118, 1, NULL, '2026-11-29 00:00:00'),
+    (52, 'katze/birma-katze.webp', 'image/webp', 346974, 1, NULL, '2026-11-29 00:00:00'),
+    (56, 'kaninchen/thueringer-kaninchen.webp', 'image/webp', 307294, 1, NULL, '2026-11-29 00:00:00'),
+    (63, 'kaninchen/angora-mischlingskaninchen.webp', 'image/webp', 274036, 1, NULL, '2026-11-29 00:00:00'),
+    (66, 'kaninchen/schwarzes-zwergkaninchen.webp', 'image/webp', 213498, 1, NULL, '2026-11-29 00:00:00'),
+    (68, 'kaninchen/hermelin-kaninchen.webp', 'image/webp', 281884, 1, NULL, '2026-11-29 00:00:00'),
+    (79, 'meerschwein/sheltie-meerschweinchen.webp', 'image/webp', 187404, 1, NULL, '2026-11-29 00:00:00'),
+    (80, 'meerschwein/crested-meerschweinchen.webp', 'image/webp', 152130, 1, NULL, '2026-11-29 00:00:00'),
+    (81, 'meerschwein/rex-meerschweinchen.webp', 'image/webp', 174404, 1, NULL, '2026-11-29 00:00:00'),
+    (87, 'vogel/zebrafink.webp', 'image/webp', 186516, 1, NULL, '2026-11-29 00:00:00'),
+    (90, 'vogel/gruen-gelber-wellensittich.webp', 'image/webp', 194948, 1, NULL, '2026-11-29 00:00:00'),
+    (94, 'vogel/ziegensittich.webp', 'image/webp', 183638, 1, NULL, '2026-11-29 00:00:00'),
+    (95, 'vogel/katharinasittich.webp', 'image/webp', 268146, 1, NULL, '2026-11-29 00:00:00'),
+    (96, 'vogel/bourkesittich.webp', 'image/webp', 231472, 1, NULL, '2026-11-29 00:00:00'),
+    (97, 'vogel/rosenkoepfchen.webp', 'image/webp', 264852, 1, NULL, '2026-11-29 00:00:00'),
+    (104, 'reptil/kronengecko.webp', 'image/webp', 333016, 1, NULL, '2026-11-29 00:00:00'),
+    (105, 'reptil/gruener-leguan.webp', 'image/webp', 425542, 1, NULL, '2026-11-29 00:00:00'),
+    (106, 'reptil/koenigspython.webp', 'image/webp', 245372, 1, NULL, '2026-11-29 00:00:00'),
+    (107, 'reptil/regenbogenboa.webp', 'image/webp', 369268, 1, NULL, '2026-11-29 00:00:00'),
+    (108, 'reptil/jemenchamaeleon.webp', 'image/webp', 209578, 1, NULL, '2026-11-29 00:00:00'),
+    (109, 'fisch/neonsalmler.webp', 'image/webp', 266484, 1, NULL, '2026-11-29 00:00:00'),
+    (111, 'fisch/platy.webp', 'image/webp', 242248, 1, NULL, '2026-11-29 00:00:00'),
+    (112, 'fisch/panzerwels.webp', 'image/webp', 231132, 1, NULL, '2026-11-29 00:00:00'),
+    (113, 'fisch/roter-von-rio.webp', 'image/webp', 302732, 1, NULL, '2026-11-29 00:00:00'),
+    (114, 'fisch/zebra-harnischwels.webp', 'image/webp', 220534, 1, NULL, '2026-11-29 00:00:00'),
+    (115, 'fisch/skalar-segelflossler.webp', 'image/webp', 260572, 1, NULL, '2026-11-29 00:00:00'),
+    (116, 'fisch/zwergbuntbarsch.webp', 'image/webp', 255508, 1, NULL, '2026-11-29 00:00:00');
+
+-- (4) foto_url entfaellt (abgeloest durch tier_bild oben) - erst jetzt, nach der Migration aller
+-- Bestandswerte, damit zu keinem Zeitpunkt Daten verloren gehen koennen.
+ALTER TABLE tier DROP COLUMN foto_url;
 

@@ -126,4 +126,14 @@ INSERT INTO tier_rasse (id, tierart_id, name) VALUES
     -- der bestehenden Belegung 1-50.
     (51, 6, 'Unbekannte Art'), (52, 6, 'Bartagame'), (53, 6, 'Leopardgecko'),
     (54, 6, 'Griechische Landschildkroete'),
-    (55, 7, 'Unbekannte Art'), (56, 7, 'Goldfisch'), (57, 7, 'Guppy'), (58, 7, 'Siamesischer Kampffisch');
+    (55, 7, 'Unbekannte Art'), (56, 7, 'Goldfisch'), (57, 7, 'Guppy'), (58, 7, 'Siamesischer Kampffisch'),
+    -- Gruppe C (docs/image-management-plan.md Abschnitt 3/8, Product Owner-Freigabe 2026-11-29):
+    -- moderate Katalogerweiterung, damit 15 bisher ungenutzte KI-generierte Demofotos (Reptil/
+    -- Fisch/Vogel/Birma-Katze) tatsaechlich einem Tier zugeordnet werden koennen. IDs setzen bei
+    -- 59 fort, keine Kollision mit der bestehenden Belegung 1-58.
+    (59, 6, 'Gruener Leguan'), (60, 6, 'Kornnatter'), (61, 6, 'Koenigspython'),
+    (62, 6, 'Regenbogenboa'), (63, 6, 'Kronengecko'), (64, 6, 'Jemenchamaeleon'),
+    (65, 7, 'Neonsalmler'), (66, 7, 'Panzerwels'), (67, 7, 'Platy'),
+    (68, 7, 'Zebra-Harnischwels'), (69, 7, 'Skalar (Segelflossler)'), (70, 7, 'Zwergbuntbarsch'),
+    (71, 2, 'Birma-Katze'),
+    (72, 5, 'Katharinasittich'), (73, 5, 'Bourkesittich');

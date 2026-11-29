@@ -333,6 +333,31 @@ CREATE TABLE benachrichtigung (
     INDEX idx_benachrichtigung_interessent (interessent_id, gelesen, erstellt_am)
 ) ENGINE = InnoDB;
 
+-- Bildverwaltung (docs/image-management-plan.md, Product Owner-Freigabe 2026-11-29): loest die
+-- bisherige Einzelspalte tier.foto_url ab (siehe ALTER TABLE tier DROP COLUMN foto_url am Ende
+-- von 03_demo_daten/01_demo_profile.sql, nach der Datenmigration der bisherigen 25 Zuordnungen).
+-- UNIQUE(tier_id): aktueller Scope ist weiterhin "hoechstens ein Bild pro Tier" (keine Galerie),
+-- jetzt aber ohne die Einschraenkung, dass derselbe Speicherschluessel (dieselbe Bilddatei) nur
+-- einmal verwendet werden darf - mehrere Tiere derselben Rasse/Art koennen also dasselbe
+-- Rassefoto teilen (kein UNIQUE auf speicher_schluessel). ON DELETE CASCADE auf tier_id: ein
+-- geloeschtes/archiviertes Tier (sp_tier_loeschen setzt nur status = 'geloescht', loescht die
+-- Zeile selbst nicht) behaelt sein Bild; ein tatsaechlich entferntes Tier (nur in Testfixtures,
+-- siehe 07_tests) nimmt die Bildzeile mit, kein verwaister Verweis.
+CREATE TABLE tier_bild (
+    id                  INT AUTO_INCREMENT PRIMARY KEY,
+    tier_id             INT NOT NULL UNIQUE,
+    speicher_schluessel VARCHAR(255) NOT NULL,
+    content_type        VARCHAR(100) NOT NULL,
+    groesse_bytes       INT NOT NULL,
+    ist_ki_generiert    BOOLEAN NOT NULL DEFAULT 0,
+    hochgeladen_von     INT NULL,
+    hochgeladen_am      DATETIME NOT NULL,
+    CONSTRAINT fk_tier_bild_tier FOREIGN KEY (tier_id) REFERENCES tier(id) ON DELETE CASCADE,
+    CONSTRAINT fk_tier_bild_mitarbeiter FOREIGN KEY (hochgeladen_von) REFERENCES mitarbeiter(id),
+    CONSTRAINT ck_tier_bild_ist_ki_generiert CHECK (ist_ki_generiert IN (0, 1)),
+    CONSTRAINT ck_tier_bild_groesse CHECK (groesse_bytes > 0)
+) ENGINE = InnoDB;
+
 DELIMITER $$
 
 CREATE TRIGGER trg_bewerbung_pruefen
@@ -515,6 +540,65 @@ BEGIN
                 ELSE 'Ihre Bewerbung wurde abgelehnt.'
             END
         );
+    END IF;
+END$$
+
+-- Backend Engineer, Bildverwaltung (docs/image-management-plan.md Abschnitt 2/4/9): tier_bild
+-- ist eine eigene Tabelle, der bestehende Standort-Trigger auf `tier`
+-- (trg_tier_standort_pruefen_insert/_update) deckt sie nicht automatisch ab. Gleiches
+-- fail-closed-Muster wie dort: @pm_ist_admin/@pm_mitarbeiter_id werden vom Aufrufer gesetzt
+-- (Session-Variablen, siehe ui/queries.py:tier_speichern fuer das Vorbild bei Direktschreibzugriffen
+-- bzw. sp_tier_foto_setzen/sp_tier_foto_loeschen in 05_prozeduren/10_tier_foto_setzen.sql und
+-- 11_tier_foto_loeschen.sql fuer den Prozedur-Zugriffspfad); NULL zaehlt als "kein Admin". Je ein
+-- Trigger pro Ereignis, da MySQL keine Mehrfachereignis-Trigger erlaubt - inhaltlich identisch zur
+-- einen in der Planungsrunde benannten Pruefung, nur auf INSERT/UPDATE/DELETE aufgeteilt (DELETE
+-- zusaetzlich zu den beiden Vorbild-Triggern auf tier, weil tier_bild im Gegensatz zu tier per
+-- DELETE statt per Status-Update entfernt wird, siehe sp_tier_foto_loeschen).
+CREATE TRIGGER trg_tier_bild_standort_pruefen_insert
+BEFORE INSERT ON tier_bild
+FOR EACH ROW
+BEGIN
+    IF NOT (@pm_ist_admin <=> 1) THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM tier t
+            JOIN mitarbeiter m ON m.standort_id = t.standort_id
+            WHERE t.id = NEW.tier_id AND m.id = @pm_mitarbeiter_id
+        ) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Mitarbeiter gehoert nicht zum Standort des Tieres.';
+        END IF;
+    END IF;
+END$$
+
+CREATE TRIGGER trg_tier_bild_standort_pruefen_update
+BEFORE UPDATE ON tier_bild
+FOR EACH ROW
+BEGIN
+    IF NOT (@pm_ist_admin <=> 1) THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM tier t
+            JOIN mitarbeiter m ON m.standort_id = t.standort_id
+            WHERE t.id = NEW.tier_id AND m.id = @pm_mitarbeiter_id
+        ) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Mitarbeiter gehoert nicht zum Standort des Tieres.';
+        END IF;
+    END IF;
+END$$
+
+CREATE TRIGGER trg_tier_bild_standort_pruefen_delete
+BEFORE DELETE ON tier_bild
+FOR EACH ROW
+BEGIN
+    IF NOT (@pm_ist_admin <=> 1) THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM tier t
+            JOIN mitarbeiter m ON m.standort_id = t.standort_id
+            WHERE t.id = OLD.tier_id AND m.id = @pm_mitarbeiter_id
+        ) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Mitarbeiter gehoert nicht zum Standort des Tieres.';
+        END IF;
     END IF;
 END$$
 

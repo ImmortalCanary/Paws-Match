@@ -67,7 +67,8 @@ paws_and_match/07_tests/          self-asserting tests in build order: 01 locati
                                   03 procedures (114)
 ```
 
-Database objects after install: **38 tables, 7 views, 9 procedures, 5 functions, 13 triggers**
+Database objects after install: **39 tables, 7 views, 11 procedures, 5 functions, 16 triggers**
+(2026-11-29, `tier_bild` table/triggers + `sp_tier_foto_setzen`/`sp_tier_foto_loeschen`, see 8f)
 (core objects only; the optional `08_oberflaeche/01_benutzerkonten.sql` adds one more table,
 `benutzerkonto`, not counted here).
 
@@ -405,15 +406,58 @@ see that file and `team/tasks.md` phase "P6" for the full scope. DB-relevant cha
   Bild" badge next to any displayed photo (not a new DB column/flag - would need one only if a
   real, non-AI photo were ever added).
 
+## 8f. Change log (2026-11-29): `tier_bild` table replaces `tier.foto_url`, photo coverage 25 -> 58/116
+
+Supersedes/extends 8e (not a correction of it - the 8e state was deliberately incremental, see
+`docs/image-management-plan.md`, Product Owner approval 2026-11-29).
+
+- New table `tier_bild` (`01_grundlage/03_tabellen_anlegen.sql`) replaces the single
+  `tier.foto_url` column, which is dropped (`ALTER TABLE tier DROP COLUMN foto_url`, end of
+  `03_demo_daten/01_demo_profile.sql`, after the data migration below). Columns:
+  `speicher_schluessel` (storage key, not a full URL - format `<tierart-folder>/<slug>.<ext>`,
+  folders `hund/katze/kaninchen/meerschwein/vogel/reptil/fisch`), `content_type`,
+  `groesse_bytes`, `ist_ki_generiert`, `hochgeladen_von` (nullable FK to `mitarbeiter`, `NULL`
+  for seed data), `hochgeladen_am`. `tier_id` stays `UNIQUE` (still at most one photo per
+  animal), but unlike 8e's strict 1:1 photo rule, the same image file (`speicher_schluessel`)
+  may now be reused across several animals of the same breed/species - no uniqueness
+  constraint on that column. **Consequence for the storage layer (Frontend Engineer,
+  `bildspeicher.py`):** because several `tier_bild` rows can point at the same physical file,
+  deleting/replacing one animal's photo must not blindly delete that file from storage - check
+  first whether another `tier_bild` row still references the same `speicher_schluessel`
+  (`SELECT EXISTS(SELECT 1 FROM tier_bild WHERE speicher_schluessel = ...)`) before the physical
+  delete. Already implemented this way in `ui/bildspeicher.py` (P9-3). New triggers
+  `trg_tier_bild_standort_pruefen_insert/_update/_delete`
+  (Backend Engineer) mirror the existing `trg_tier_standort_pruefen_*` location-permission
+  pattern for the new table.
+- Breed catalogue (`tier_rasse`) extended from 58 to 73 rows (ids 59-73,
+  `02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql`): 6 reptile breeds (Gruener Leguan,
+  Kornnatter, Koenigspython, Regenbogenboa, Kronengecko, Jemenchamaeleon), 6 fish species
+  (Neonsalmler, Panzerwels, Platy, Zebra-Harnischwels, Skalar/Segelflossler, Zwergbuntbarsch),
+  Birma-Katze, and 2 bird species (Katharinasittich, Bourkesittich) - a moderate, Product
+  Owner-approved extension specifically to make previously unused demo photos assignable.
+- Photo coverage rose from 25/116 (8e) to 58/116 (50%): the 25 existing P8-2 assignments were
+  migrated into `tier_bild` unchanged, plus 33 of the 34 remaining images in `context/*.webp`
+  were newly assigned (only `Kornnatter.webp` stays unassigned, for lack of a 9th reptile demo
+  animal). Reached by (a) the now-allowed image reuse above, (b) the catalogue extension, and
+  (c) re-pointing some filler animals' `rasse_id` to match an available photo (and adjusting
+  `beschreibung` where that changes the depicted breed - visible traits only, e.g. breed/
+  species/coat colour; character, health and experience fields are untouched, not inferable
+  from a photo). None of the test-critical animal IDs (`team/decisions.md`/`team/tasks.md`,
+  photo-coverage task) had their `rasse_id`/name/attributes changed; the 6 of them that already
+  had an 8e photo (16, 21, 26, 37, 60, 61) were migrated as-is.
+- `ui/bausteine.py`'s `foto_url_gueltig()`/local-prefix validation and the "KI-generiertes Bild"
+  badge (8e) are superseded by the Frontend Engineer's `bildspeicher.py` abstraction and
+  `tier_bild.ist_ki_generiert`-driven badge (see `docs/image-management-plan.md` Abschnitt 5).
+
 ## 9. Known gaps / ideas (not implemented, ask before doing)
 
-- Stored but not used by matching: `tier_rasse` (58 catalogue rows since 8c/8d, seeded on all
-  116 demo animals, purely descriptive), `interessent.erfahrung` (general experience),
+- Stored but not used by matching: `tier_rasse` (73 catalogue rows since 8c/8d/8f, seeded on
+  all 116 demo animals, purely descriptive), `interessent.erfahrung` (general experience),
   `wohnform_id`, `haushaltsgroesse`, `gewicht_kg`. For `tier_rasse`/`wohnform`/
   `haushaltsgroesse` this is a decision, not an oversight (see 8a).
-- `foto_url` is likewise not matching-relevant (purely descriptive, same as above) but is no
-  longer unused: since 8e, 25 of 116 demo animals have it populated with an AI-generated demo
-  photo, served locally and shown with an AI-content badge in the UI (see 8e).
+- `tier_bild` is likewise not matching-relevant (purely descriptive, same as above) but is no
+  longer unused: since 8f, 58 of 116 demo animals have a row in it, pointing at an AI-generated
+  demo photo (see 8f). `tier.foto_url` (8e) no longer exists, dropped in favour of this table.
 - Garden and stairs are only hard criteria (no score contribution).
 - `matching_einstellung` holds only `mindestscore`; other magic numbers (the 0.5 reserve base,
   the 8 h reference in `Alltagsrhythmus`, the Levenshtein thresholds) are still in the SQL.
