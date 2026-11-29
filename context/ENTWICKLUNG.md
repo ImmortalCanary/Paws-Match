@@ -23,8 +23,9 @@ Goals:
 - **Target:** MySQL >= 8.0.16 (CHECK, CTE, JSON_TABLE). Verified on **MySQL 8.4.13** only.
 - **Language:** identifiers, comments, messages in German **without umlauts**
   (`ae/oe/ue/ss`), e.g. `beduerfnis`, `groesse`. Keep SQL files ASCII, except
-  `01_grundlage/02_orte_anlegen.sql` (official place names) and `07_tests/01_orts_tests.sql`
-  (umlaut test cases); those are UTF-8 and must be executed as UTF-8.
+  `01_grundlage/02_orte_anlegen.sql` (official place names), `07_tests/01_orts_tests.sql`
+  (umlaut test cases) and `07_tests/04_extrem_tests.sql` (umlaut roundtrip test block only,
+  see Phase 7 in `context/Testfälle.md`); those are UTF-8 and must be executed as UTF-8.
 - **Collation:** database uses `utf8mb4_0900_ai_ci` (MySQL 8 client default). String literals
   inside routines get the creating session's collation; `COALESCE(fn_x(...), '')` produced
   `utf8mb4_bin/NONE` and error 1267 in `REGEXP_REPLACE` – assign function results to a
@@ -478,6 +479,7 @@ Supersedes/extends 8e (not a correction of it - the 8e state was deliberately in
 
 1. Read the relevant SQL file before editing; the SQL is the source of truth, docs follow.
 2. Keep the matching pipeline layering (decision -> criteria -> score -> suggestions).
-3. After any change: full reinstall + all three test files must end with `... BESTANDEN`.
+3. After any change: full reinstall + all four test files (`07_tests/01`-`04`) must end with
+   `... BESTANDEN`.
 4. Update `README.md` (human) and this file when behaviour, tables or numbers change.
 5. Never commit, push, rewrite history or drop non-test databases without user approval.
