@@ -13,61 +13,231 @@ import labels
 import queries
 
 # Farbsystem (siehe .streamlit/config.toml fuer die Streamlit-eigenen Theme-Farben):
-# ein warmes Salbeigruen als einzige Akzentfarbe (Primary Actions, hohe Uebereinstimmung,
-# "geeignet"), warme Beige-/Cremetoene als neutrale Flaechen, Bernstein fuer "mittel"-Score,
-# gedaempftes warmes Grau fuer "niedrig"-Score (keine Ampelfarbe - niedrige Uebereinstimmung
-# ist keine Fehlermeldung). Ein zusaetzliches gedaempftes Rot fuer "kritisch"/"ausgeschlossen"
-# gibt es nur in admin_auswertung.py (Diagrammfarbe FARBE_KRITISCH), nicht bei den
-# Score-Badges hier. Bewusst keine weiteren Farbfamilien, um visuelle Ueberladung zu
-# vermeiden (Meeting-Feedback 2026-11-26, P6-1).
+# Terrakotta als warme Hauptakzentfarbe (Marke, primaere Handlungsaufforderungen) -
+# erinnert an gebrannten Ton/Napf statt an ein generisches Tech-Blau oder -Lila. Dazu ein
+# tieferes Moosgruen als zweite, von der Marke unabhaengige Bedeutungsfarbe fuer "geeignet"/
+# hohe Uebereinstimmung (das Gruen bleibt intuitiv positiv, ohne mit dem Terrakotta der
+# Buttons zu konkurrieren), Honiggelb fuer "mittel"-Score und ein gedaempftes warmes Taupe
+# fuer "niedrig"-Score (keine Ampelfarbe - niedrige Uebereinstimmung ist keine
+# Fehlermeldung). Ein zusaetzliches gedaempftes Rot fuer "kritisch"/"ausgeschlossen" gibt es
+# nur in admin_auswertung.py (Diagrammfarbe FARBE_KRITISCH), nicht bei den Score-Badges
+# hier. Alle Toene liegen auf einer warmen Creme-/Sandbasis statt auf reinem Weiss/Grau, das
+# traegt den "Tierheim"-Charakter auch in die Flaechenfarben.
 CSS = """
 <style>
-.block-container { padding-top: 2.2rem; max-width: 1150px; }
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Nunito+Sans:wght@400;600;700;800&display=swap');
+
+:root {
+    --pm-primary: #C1623A;       /* Terrakotta: Marke, primaere Handlungsaufforderungen */
+    --pm-primary-dark: #9C4E2E;
+    --pm-primary-tint: #F6E2D2;
+    --pm-secondary: #4F6F4F;     /* Moosgruen: "geeignet" / hohe Uebereinstimmung */
+    --pm-secondary-dark: #3B5538;
+    --pm-tertiary: #C9872E;      /* Honig: "mittel"-Score */
+    --pm-muted-score: #8C8171;   /* warmes Taupe: "niedrig"-Score, keine Ampelfarbe */
+    --pm-ink: #2B2420;
+    --pm-muted: #7A6F5C;
+    --pm-surface: #FFFEFB;
+    --pm-surface-alt: #F4ECDD;
+    --pm-border: #E8DCC3;
+    --pm-shadow: 0 10px 28px rgba(60, 40, 20, .10);
+    --pm-shadow-hover: 0 16px 34px rgba(60, 40, 20, .16);
+}
+
+@keyframes pm-fade-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pm-held, .pm-held h1, .pm-held p, .pm-karte, .pm-schritt, .pm-cta, .pm-leitsatz {
+        animation: none !important;
+    }
+}
+
+.stApp { color: var(--pm-ink); }
+.stApp h1, .stApp h2, .stApp h3, .stApp h4 {
+    font-family: "Fraunces", Georgia, serif; letter-spacing: -.01em;
+}
+
+.block-container { padding-top: 2.2rem; max-width: 1180px; }
 
 .pm-held {
-    background: linear-gradient(135deg, #3D7A5F 0%, #5B9680 100%);
-    color: #FAF7F0; border-radius: 22px; padding: 2.6rem 2.4rem; margin-bottom: 1.6rem;
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, var(--pm-primary) 0%, var(--pm-tertiary) 100%);
+    color: #FFF8EF; border-radius: 26px; padding: 3rem 2.6rem; margin-bottom: 1.8rem;
+    box-shadow: var(--pm-shadow);
 }
-.pm-held h1 { color: #FAF7F0; font-size: 2.6rem; margin: 0 0 .6rem 0; line-height: 1.15; }
-.pm-held p { font-size: 1.12rem; margin: 0; opacity: .95; }
+.pm-held::before, .pm-held::after {
+    content: ""; position: absolute; background-repeat: no-repeat; background-size: contain;
+    pointer-events: none;
+}
+.pm-held::before {
+    top: -26px; right: -18px; width: 170px; height: 170px; transform: rotate(14deg);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='4.5' cy='9.5' r='2.2' fill='%23ffffff' fill-opacity='.18'/%3E%3Ccircle cx='9.3' cy='6.2' r='2.2' fill='%23ffffff' fill-opacity='.18'/%3E%3Ccircle cx='14.7' cy='6.2' r='2.2' fill='%23ffffff' fill-opacity='.18'/%3E%3Ccircle cx='19.5' cy='9.5' r='2.2' fill='%23ffffff' fill-opacity='.18'/%3E%3Cpath d='M12 11.2c-3.4 0-7 2.6-7 5.9 0 1.9 1.6 3.1 3.5 2.5 1.1-.3 2.2-.7 3.5-.7s2.4.4 3.5.7c1.9.6 3.5-.6 3.5-2.5 0-3.3-3.6-5.9-7-5.9z' fill='%23ffffff' fill-opacity='.18'/%3E%3C/svg%3E");
+}
+.pm-held::after {
+    bottom: -34px; left: 36%; width: 120px; height: 120px; transform: rotate(-20deg);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='4.5' cy='9.5' r='2.2' fill='%23ffffff' fill-opacity='.12'/%3E%3Ccircle cx='9.3' cy='6.2' r='2.2' fill='%23ffffff' fill-opacity='.12'/%3E%3Ccircle cx='14.7' cy='6.2' r='2.2' fill='%23ffffff' fill-opacity='.12'/%3E%3Ccircle cx='19.5' cy='9.5' r='2.2' fill='%23ffffff' fill-opacity='.12'/%3E%3Cpath d='M12 11.2c-3.4 0-7 2.6-7 5.9 0 1.9 1.6 3.1 3.5 2.5 1.1-.3 2.2-.7 3.5-.7s2.4.4 3.5.7c1.9.6 3.5-.6 3.5-2.5 0-3.3-3.6-5.9-7-5.9z' fill='%23ffffff' fill-opacity='.12'/%3E%3C/svg%3E");
+}
+.pm-held h1 {
+    color: #FFF8EF; font-size: 2.75rem; margin: 0 0 .7rem 0; line-height: 1.15;
+    animation: pm-fade-up .7s ease both;
+}
+.pm-held p {
+    font-size: 1.14rem; margin: 0; max-width: 46rem; opacity: .97;
+    animation: pm-fade-up .7s ease .12s both;
+}
+
+.pm-leitsatz {
+    background: var(--pm-surface); border-left: 5px solid var(--pm-secondary);
+    border-radius: 4px 16px 16px 4px; padding: 1.3rem 1.6rem; margin: .6rem 0 1.6rem 0;
+    box-shadow: var(--pm-shadow); font-size: 1.05rem; animation: pm-fade-up .5s ease both;
+}
 
 .pm-karte {
-    background: #FFFFFF; border: 1px solid #E2DCC8; border-radius: 16px;
-    padding: 1.1rem 1.2rem; margin-bottom: .9rem; height: 100%;
+    background: var(--pm-surface); border: 1px solid var(--pm-border); border-radius: 18px;
+    padding: 1.15rem 1.25rem; margin-bottom: .9rem; height: 100%;
+    box-shadow: var(--pm-shadow);
+    transition: transform .22s ease, box-shadow .22s ease;
+    animation: pm-fade-up .5s ease both;
 }
-.pm-karte h4 { margin: 0 0 .25rem 0; font-size: 1.18rem; }
-.pm-karte .pm-unterzeile { color: #7A7262; font-size: .9rem; margin-bottom: .5rem; }
+.pm-karte:hover { transform: translateY(-4px); box-shadow: var(--pm-shadow-hover); }
+.pm-karte h4 { margin: 0 0 .25rem 0; font-size: 1.2rem; }
+.pm-karte .pm-unterzeile { color: var(--pm-muted); font-size: .9rem; margin-bottom: .5rem; }
 .pm-karte p { margin: .25rem 0; font-size: .94rem; }
 
 .pm-schritt {
-    background: #FFFFFF; border: 1px solid #E2DCC8; border-radius: 16px;
-    padding: 1.1rem 1.2rem; height: 100%;
+    background: var(--pm-surface); border: 1px solid var(--pm-border); border-radius: 18px;
+    padding: 1.3rem 1.3rem; height: 100%;
+    box-shadow: var(--pm-shadow);
+    transition: transform .22s ease, box-shadow .22s ease;
+    animation: pm-fade-up .6s ease both;
 }
+.pm-schritt:hover { transform: translateY(-4px); box-shadow: var(--pm-shadow-hover); }
+.pm-schritt h4 { font-size: 1.1rem; margin: .2rem 0 .4rem 0; }
 .pm-schritt .pm-nummer {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 2rem; height: 2rem; border-radius: 50%;
-    background: #3D7A5F; color: #fff; font-weight: 700; margin-bottom: .5rem;
+    width: 2.2rem; height: 2.2rem; border-radius: 50%;
+    background: linear-gradient(135deg, var(--pm-primary), var(--pm-tertiary));
+    color: #fff; font-weight: 700; margin-bottom: .6rem; font-family: "Fraunces", serif;
+    box-shadow: 0 4px 10px rgba(193, 98, 58, .35);
 }
+
+.pm-cta {
+    position: relative; overflow: hidden; text-align: center;
+    background: linear-gradient(135deg, var(--pm-secondary) 0%, #6C8F63 100%);
+    color: #F7F5EA; border-radius: 26px; padding: 2.4rem 2.4rem; margin: 2rem 0 1.4rem 0;
+    box-shadow: var(--pm-shadow); animation: pm-fade-up .6s ease both;
+}
+.pm-cta h3 { color: #FFFFFF; margin: 0 0 .5rem 0; font-size: 1.6rem; }
+.pm-cta p { margin: 0 auto 1.2rem auto; max-width: 38rem; opacity: .95; }
 
 .pm-score {
-    display: inline-block; border-radius: 999px; padding: .18rem .8rem;
-    font-weight: 700; font-size: 1rem; background: #3D7A5F; color: #fff;
+    display: inline-block; border-radius: 999px; padding: .2rem .85rem;
+    font-weight: 700; font-size: 1rem; background: var(--pm-secondary); color: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
 }
-.pm-score-mittel { background: #D79B3D; }
-.pm-score-niedrig { background: #9C9484; }
+.pm-score-mittel { background: var(--pm-tertiary); }
+.pm-score-niedrig { background: var(--pm-muted-score); }
 
 .pm-marke {
-    display: inline-block; border-radius: 999px; padding: .1rem .6rem;
-    font-size: .8rem; background: #EDE7D8; color: #6B6354; margin-right: .3rem;
+    display: inline-block; border-radius: 999px; padding: .12rem .65rem;
+    font-size: .8rem; background: var(--pm-primary-tint); color: var(--pm-primary-dark);
+    margin-right: .3rem; font-weight: 600;
+}
+.pm-foto-wrap {
+    width: 100%; height: 170px; border-radius: 14px; margin-bottom: .6rem; overflow: hidden;
 }
 .pm-foto {
-    width: 100%; height: 170px; object-fit: cover; border-radius: 12px; margin-bottom: .6rem;
+    width: 100%; height: 170px; object-fit: cover; display: block;
+    transition: transform .4s ease;
 }
+.pm-foto-wrap:hover .pm-foto { transform: scale(1.06); }
 .pm-foto-leer {
-    width: 100%; height: 170px; border-radius: 12px; margin-bottom: .6rem;
-    background: #EDE7D8; display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 170px; border-radius: 14px; margin-bottom: .6rem;
+    background: var(--pm-surface-alt); display: flex; align-items: center; justify-content: center;
 }
-.pm-foto-leer svg { width: 44px; height: 44px; fill: #9C9484; }
+.pm-foto-leer svg { width: 44px; height: 44px; fill: var(--pm-muted-score); }
+
+/* Streamlit-eigene Elemente behutsam an die Palette angleichen, ohne deren Struktur
+   anzufassen - ausschliesslich stabile, von Streamlit selbst als Hooks vorgesehene
+   Selektoren (data-testid bzw. dokumentierte Klassen), keine generierten/gehashten
+   Klassennamen. */
+.stButton > button {
+    border-radius: 12px; transition: transform .16s ease, box-shadow .16s ease;
+}
+.stButton > button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(60,40,20,.15); }
+
+div[data-testid="stMetric"] {
+    background: var(--pm-surface); border: 1px solid var(--pm-border); border-radius: 14px;
+    padding: .8rem 1rem; box-shadow: var(--pm-shadow);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+div[data-testid="stMetric"]:hover { transform: translateY(-2px); box-shadow: var(--pm-shadow-hover); }
+
+div[data-testid="stExpander"] { border-radius: 14px; border: 1px solid var(--pm-border); }
+
+section[data-testid="stSidebar"] {
+    background: var(--pm-surface-alt); border-right: 1px solid var(--pm-border);
+}
+
+/* Manuell gerenderter Teil der Seitenleiste (Branding, Rollen-/Login-Status, DB-Status) -
+   seitenleiste() in app.py fuellt [data-testid="stSidebarUserContent"] ueber bausteine.py. */
+.pm-sidebar-marke { display: flex; align-items: center; gap: .7rem; margin-bottom: 1rem; }
+.pm-sidebar-marke-icon {
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 2.5rem; height: 2.5rem; border-radius: 13px;
+    background: linear-gradient(135deg, var(--pm-primary), var(--pm-tertiary));
+    box-shadow: 0 4px 10px rgba(193, 98, 58, .35);
+}
+.pm-sidebar-marke-icon svg { width: 1.4rem; height: 1.4rem; fill: #FFF8EF; }
+.pm-sidebar-marke-text h2 {
+    font-family: "Fraunces", Georgia, serif; font-size: 1.2rem; margin: 0; line-height: 1.15;
+    color: var(--pm-ink);
+}
+.pm-sidebar-marke-text span {
+    font-size: .74rem; color: var(--pm-muted); letter-spacing: .02em;
+}
+
+.pm-sidebar-status {
+    background: var(--pm-surface); border: 1px solid var(--pm-border);
+    border-left: 4px solid var(--pm-muted-score); border-radius: 4px 14px 14px 4px;
+    padding: .6rem .85rem; margin-bottom: .7rem; box-shadow: var(--pm-shadow);
+}
+.pm-sidebar-status--interessent { border-left-color: var(--pm-primary); }
+.pm-sidebar-status--mitarbeiter { border-left-color: var(--pm-secondary); }
+.pm-sidebar-status--admin { border-left-color: var(--pm-tertiary); }
+.pm-sidebar-rolle {
+    font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--pm-muted); margin-bottom: .1rem;
+}
+.pm-sidebar-name { font-weight: 600; font-size: .94rem; color: var(--pm-ink); word-break: break-word; }
+.pm-sidebar-sub { font-size: .78rem; color: var(--pm-muted); margin-top: .15rem; }
+
+.pm-sidebar-db {
+    display: flex; align-items: center; gap: .45rem; font-size: .82rem; color: var(--pm-muted);
+}
+.pm-sidebar-db-punkt {
+    width: .5rem; height: .5rem; border-radius: 50%; flex-shrink: 0;
+    background: var(--pm-secondary); box-shadow: 0 0 0 3px rgba(79, 111, 79, .15);
+}
+
+/* Von st.navigation() selbst gerenderte Navigation: nur stabile, dokumentierte
+   data-testid-/aria-Selektoren (gegengeprueft im installierten Streamlit-Bundle, siehe
+   ui/requirements.txt fuer die Mindestversion) - keine gehashten styled-components-
+   Klassennamen, da diese sich zwischen Versionen aendern koennen. */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {
+    border-radius: 10px; margin: .1rem .5rem; transition: background-color .15s ease;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {
+    background: var(--pm-primary-tint);
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {
+    background: var(--pm-primary); box-shadow: 0 3px 10px rgba(193, 98, 58, .28);
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] * {
+    color: #FFF8EF !important;
+}
 </style>
 """
 
@@ -134,6 +304,55 @@ def symbol(tierart: str | None) -> str:
     return _PFOTEN_SVG
 
 
+def sidebar_marke() -> None:
+    """Branding-Kopf der Seitenleiste (Icon-Badge + Name) statt nacktem Markdown-Header."""
+    st.markdown(
+        '<div class="pm-sidebar-marke">'
+        f'<span class="pm-sidebar-marke-icon">{_PFOTEN_SVG}</span>'
+        '<div class="pm-sidebar-marke-text"><h2>Paws &amp; Match</h2>'
+        "<span>Tierheim-Matching</span></div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def sidebar_status(rolle_label: str, name: str, unterzeile: str | None = None,
+                    ton: str = "") -> None:
+    """Rollen-/Login-Status der Seitenleiste als kleine Karte statt st.success/st.caption.
+
+    `name`/`unterzeile` koennen aus Datenbank bzw. Sitzung stammen (E-Mail,
+    Mitarbeitername, Standort) und werden deshalb escaped, bevor sie in rohes HTML
+    eingebettet werden (gleiches Muster wie tier_kopf()). `ton` waehlt nur die Akzentfarbe
+    der Karte (siehe pm-sidebar-status--* in der CSS), keine Fachbedeutung.
+    """
+    klasse = f"pm-sidebar-status pm-sidebar-status--{ton}" if ton else "pm-sidebar-status"
+    unterzeile_html = (
+        f'<div class="pm-sidebar-sub">{html.escape(unterzeile)}</div>' if unterzeile else ""
+    )
+    st.markdown(
+        f'<div class="{html.escape(klasse, quote=True)}">'
+        f'<div class="pm-sidebar-rolle">{html.escape(rolle_label)}</div>'
+        f'<div class="pm-sidebar-name">{html.escape(name)}</div>'
+        f"{unterzeile_html}"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def sidebar_db_status(erreichbar: bool, meldung: str) -> None:
+    """Datenbankstatus der Seitenleiste: verbunden als dezente Zeile mit Punkt, Fehler
+    bleibt ein st.error (bewusst auffaellig, damit ein Verbindungsproblem nicht untergeht).
+    """
+    if erreichbar:
+        st.markdown(
+            '<div class="pm-sidebar-db"><span class="pm-sidebar-db-punkt"></span>'
+            "Datenbank verbunden</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.error(meldung)
+
+
 def score_klasse(wert: float | None) -> str:
     if wert is None:
         return "pm-score pm-score-niedrig"
@@ -164,7 +383,8 @@ def tier_kopf(zeile: dict[str, Any]) -> None:
     foto = zeile.get("foto_url")
     if foto and foto_url_gueltig(foto):
         st.markdown(
-            f'<img class="pm-foto" src="{html.escape(foto.strip(), quote=True)}">',
+            f'<div class="pm-foto-wrap"><img class="pm-foto" '
+            f'src="{html.escape(foto.strip(), quote=True)}"></div>',
             unsafe_allow_html=True,
         )
     else:
@@ -199,14 +419,15 @@ def kriterien_anzeigen(zeilen: Sequence[dict[str, Any]]) -> None:
         spalte_text, spalte_balken, spalte_wert = st.columns([3, 5, 2])
         with spalte_text:
             st.markdown(
-                f"**{name}**  \n<span style='color:#7A7262;font-size:.8rem'>"
+                f"**{name}**  \n<span style='color:var(--pm-muted);font-size:.8rem'>"
                 f"{labels.KATEGORIE_ERKLAERUNG.get(zeile['kriterium'], '')}</span>",
                 unsafe_allow_html=True,
             )
         with spalte_balken:
             if passung is None:
                 st.markdown(
-                    "<span style='color:#9C9484'>keine Angaben – zählt mit 0 Punkten</span>",
+                    "<span style='color:var(--pm-muted-score)'>keine Angaben – "
+                    "zählt mit 0 Punkten</span>",
                     unsafe_allow_html=True,
                 )
             else:

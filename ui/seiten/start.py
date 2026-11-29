@@ -16,10 +16,10 @@ def zeige() -> None:
     st.markdown(
         """
         <div class="pm-held">
-            <h1>Jedes Tier hat ein Zuhause,<br>das wirklich zu ihm passt.</h1>
-            <p>Paws &amp; Match bringt Tiere aus dem Tierheim mit Menschen zusammen,
-               zu deren Leben sie passen – nachvollziehbar, mit Begründung für jede
-               Empfehlung.</p>
+            <h1>Ein Zuhause, das wirklich passt –<br>für jedes Tier.</h1>
+            <p>Paws &amp; Match bringt Tiere aus dem Tierheim mit Menschen zusammen, deren
+               Alltag wirklich zu ihnen passt – nachvollziehbar, mit einer Begründung zu
+               jeder Empfehlung.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -34,12 +34,18 @@ def zeige() -> None:
             bausteine.zur_seite("tiere")
 
     st.write("")
-    st.subheader("Warum es das braucht")
+    st.subheader("Warum wir so genau hinschauen")
     st.markdown(
-        "Viele Tiere kommen zurück ins Tierheim oder landen auf der Straße, weil die "
-        "Vermittlung nicht gepasst hat: zu wenig Zeit, die falsche Wohnung, Ärger mit den "
-        "Tieren, die schon da sind. **Unser Ziel ist, genau das seltener zu machen** – ein "
-        "Match, das hält, statt einer schnellen Vermittlung."
+        """
+        <div class="pm-leitsatz">
+        Zu viele Tiere kommen zurück ins Tierheim oder landen auf der Straße, weil es am
+        Ende doch nicht gepasst hat: zu wenig Zeit, die falsche Wohnung, Ärger mit den
+        Tieren, die schon da sind. <strong>Genau das wollen wir seltener machen</strong> –
+        ein Zuhause, das bleibt, statt einer Vermittlung, die schnell ging und schnell
+        wieder endet.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     st.write("")
@@ -47,14 +53,15 @@ def zeige() -> None:
     schritte = st.columns(3)
     texte = [
         ("Profil ausfüllen",
-         "Sie beschreiben Ihre Wohnsituation, Ihren Alltag und Ihre Wünsche. "
-         "Was Sie nicht wissen, lassen Sie offen – geraten wird nichts."),
+         "Erzählen Sie uns von Ihrer Wohnsituation, Ihrem Alltag und Ihren Wünschen. "
+         "Was Sie nicht genau wissen, lassen Sie einfach offen – geraten wird nichts."),
         ("Passende Tiere erhalten",
-         "Die Datenbank prüft zuerst harte Kriterien (z. B. „braucht einen Garten“) und "
-         "bewertet danach, wie gut Sie und das Tier zusammenpassen – von 0 bis 100 %."),
+         "Im Hintergrund prüfen wir zuerst harte Kriterien (z. B. „braucht einen Garten“) "
+         "und bewerten danach, wie gut Sie und ein Tier zusammenpassen – als Wert von 0 "
+         "bis 100 %."),
         ("Begründung lesen und bewerben",
-         "Zu jedem Vorschlag sehen Sie, woraus sich der Wert ergibt. Passt es, bewerben Sie "
-         "sich direkt beim Tierheim."),
+         "Zu jedem Vorschlag sehen Sie genau, woraus sich der Wert zusammensetzt. Passt "
+         "es für Sie, bewerben Sie sich direkt beim Tierheim."),
     ]
     for nummer, (spalte, (titel, text)) in enumerate(zip(schritte, texte, strict=False), start=1):
         with spalte:
@@ -64,6 +71,13 @@ def zeige() -> None:
                 unsafe_allow_html=True,
             )
 
+    st.caption(
+        "Kurzer Hinweis in eigener Sache: Dieses Projekt ist ein Hochschul-Demonstrator. "
+        "Die Anmeldung für Interessentinnen und Interessenten läuft bewusst einfach nur "
+        "über die E-Mail-Adresse – das ordnet Ihnen Ihr Demo-Profil zu, ist aber kein "
+        "echter Zugriffsschutz. Bitte tragen Sie hier keine echten persönlichen Daten ein."
+    )
+
     st.write("")
     if not erreichbar:
         st.warning(
@@ -72,7 +86,7 @@ def zeige() -> None:
         )
         return
 
-    st.subheader("Paws & Match in Zahlen")
+    st.subheader("So sieht es gerade bei uns aus")
     try:
         zahlen = queries.kennzahlen()
     except db.DatenbankFehler as fehler:
@@ -88,26 +102,48 @@ def zeige() -> None:
                        "Ø Übereinstimmung")
 
     st.write("")
-    with st.expander("Wie das Matching funktioniert (für Neugierige)"):
+    with st.expander("Wie das Matching im Detail funktioniert (für Neugierige)"):
         st.markdown(
             """
-**Stufe 1 – harte Kriterien.** Jedes Paar aus Tier und Mensch wird gegen Kriterien wie
-Garten, Treppen, Verträglichkeit mit Kindern und anderen Tieren, Wohnfläche, Zeit, Erfahrung,
-Budget und Entfernung geprüft. Ein einziges nicht erfülltes Kriterium schließt das Paar aus –
-mit Begründung. Fehlen Angaben, heißt das Ergebnis „Prüfung offen“, nicht „passt“.
+**Stufe 1 – die harten Kriterien.** Jedes Paar aus Tier und Mensch wird zuerst gegen
+Kriterien wie Garten, Treppen, Verträglichkeit mit Kindern und anderen Tieren, Wohnfläche,
+Zeit, Erfahrung, Budget und Entfernung geprüft. Erfüllt auch nur eines davon nicht, scheidet
+das Paar aus – mit Begründung. Fehlen Angaben, heißt das Ergebnis „Prüfung offen“, nicht
+„passt“.
 
-**Stufe 2 – der Score.** Für alle geeigneten Paare bewerten gewichtete Kategorien, *wie gut*
-es passt: Tierart, Aktivität, Zeit, Wohnsituation, Erfahrung, Verträglichkeit, Gesundheit,
-Alltagsrhythmus, Budget, Charakter und Nähe. Wer die Mindestanforderung genau erfüllt, bekommt
-die halbe Punktzahl, wer deutlich mehr bietet, die volle.
+**Stufe 2 – der Score.** Für alle geeigneten Paare zeigen gewichtete Kategorien, *wie gut*
+es wirklich passt: Tierart, Aktivität, Zeit, Wohnsituation, Erfahrung, Verträglichkeit,
+Gesundheit, Alltagsrhythmus, Budget, Charakter und Nähe. Wer die Mindestanforderung gerade
+so erfüllt, bekommt die halbe Punktzahl, wer deutlich mehr bietet, die volle.
 
-**Stufe 3 – der Vorschlag.** Vorgeschlagen wird, was geeignet ist, verfügbar ist und den vom
-Tierheim eingestellten Mindestscore erreicht.
+**Stufe 3 – der Vorschlag.** Am Ende empfehlen wir, was geeignet ist, verfügbar ist und den
+vom Tierheim festgelegten Mindestscore erreicht.
             """
         )
 
+    st.write("")
+    st.markdown(
+        """
+        <div class="pm-cta">
+            <h3>Bereit, loszulegen?</h3>
+            <p>Ein paar Angaben zu Ihrem Alltag reichen – die Suche nach dem passenden
+               Tier übernehmen wir.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    cta_links, cta_rechts = st.columns([1, 1])
+    with cta_links:
+        if st.button("Jetzt passendes Match finden", type="primary", use_container_width=True,
+                      key="cta_unten_profil"):
+            bausteine.zur_seite("profil")
+    with cta_rechts:
+        if st.button("Erst einmal Tiere ansehen", use_container_width=True,
+                      key="cta_unten_tiere"):
+            bausteine.zur_seite("tiere")
+
     if auth.rolle() == auth.BESUCHER:
         st.info(
-            "Sie arbeiten in einem Tierheim? Über „Für Mitarbeitende“ in der Seitenleiste "
-            "geht es zur internen Ansicht."
+            "Arbeiten Sie in einem Tierheim? Über „Für Mitarbeitende“ in der Seitenleiste "
+            "kommen Sie zur internen Ansicht."
         )

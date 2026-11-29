@@ -22,7 +22,12 @@ def zeige() -> None:
             bausteine.zur_seite("profil")
         return
 
-    profil = queries.interessent(profil_id)
+    try:
+        profil = queries.interessent(profil_id)
+    except db.DatenbankFehler as fehler:
+        st.title("Meine Matches")
+        bausteine.fehler_anzeigen(fehler)
+        return
     if profil is None:
         auth.abmelden()
         st.warning("Das Profil gibt es nicht mehr.")
@@ -184,7 +189,7 @@ def _vorschlagskarte(profil_id: int, vorschlag: dict[str, Any], gemerkt: bool,
         with wert:
             st.markdown(
                 f'<div style="text-align:center"><span class="{bausteine.score_klasse(score)}">'
-                f'{score:.1f} %</span><br><span style="font-size:.78rem;color:#7A7262">'
+                f'{score:.1f} %</span><br><span style="font-size:.78rem;color:var(--pm-muted)">'
                 f'Übereinstimmung</span></div>',
                 unsafe_allow_html=True,
             )

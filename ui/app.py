@@ -45,19 +45,24 @@ from seiten import (  # noqa: E402
 
 def seitenleiste() -> None:
     with st.sidebar:
-        st.markdown("## :material/pets: Paws & Match")
+        bausteine.sidebar_marke()
         rolle = auth.rolle()
 
         if rolle == auth.INTERESSENT:
-            st.success(f"Angemeldet als Profil: {st.session_state.get('interessent_email', '')}")
+            bausteine.sidebar_status(
+                "Ihr Profil", st.session_state.get("interessent_email", ""),
+                ton="interessent",
+            )
         elif rolle in (auth.MITARBEITER, auth.ADMIN):
             konto = auth.konto() or {}
-            name = konto.get("mitarbeiter_name") or konto.get("email")
-            st.success(f"{auth.ROLLENNAMEN[rolle]}: {name}")
-            if konto.get("standort"):
-                st.caption(f"Standort: {konto['standort']}")
+            name = konto.get("mitarbeiter_name") or konto.get("email") or ""
+            bausteine.sidebar_status(
+                auth.ROLLENNAMEN[rolle], name,
+                unterzeile=f"Standort: {konto['standort']}" if konto.get("standort") else None,
+                ton="admin" if rolle == auth.ADMIN else "mitarbeiter",
+            )
         else:
-            st.caption("Nicht angemeldet")
+            bausteine.sidebar_status("Zugang", "Nicht angemeldet")
 
         if rolle != auth.BESUCHER and st.button("Abmelden", use_container_width=True):
             auth.abmelden()
@@ -65,10 +70,7 @@ def seitenleiste() -> None:
 
         st.divider()
         erreichbar, meldung = db.ist_erreichbar()
-        if erreichbar:
-            st.caption("Datenbank verbunden")
-        else:
-            st.error(meldung)
+        bausteine.sidebar_db_status(erreichbar, meldung)
 
 
 def seiten() -> dict[str, list[st.Page]]:
