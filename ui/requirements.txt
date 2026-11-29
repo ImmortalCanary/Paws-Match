@@ -5,3 +5,9 @@ bcrypt>=4.1
 pandas>=2.2
 altair>=5.4
 pytest>=8.0
+# P9 Bildverwaltung (siehe docs/image-management-plan.md, ui/bildspeicher.py):
+# Pillow fuer die echte Inhaltsvalidierung hochgeladener Tierfotos (nicht nur Dateiendung),
+# azure-storage-blob fuer den Azure-Blob-Storage-Produktionsspeicher (ungetestet mangels
+# vorhandenem Azure-Storage-Account, siehe ui/bildspeicher.py AzureBlobSpeicher-Docstring).
+Pillow>=10.4
+azure-storage-blob>=12.19

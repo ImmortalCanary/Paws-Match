@@ -24,17 +24,22 @@ Die Skripte muessen genau in dieser Reihenfolge und in **einer** Sitzung laufen
 17. `paws_and_match/05_prozeduren/07_interessent_loeschen.sql`
 18. `paws_and_match/05_prozeduren/08_tier_loeschen.sql`
 19. `paws_and_match/05_prozeduren/09_termin_status_setzen.sql`
-20. `paws_and_match/06_ausgabe/01_matching_ausgabe.sql`
-21. `paws_and_match/07_tests/01_orts_tests.sql`
-22. `paws_and_match/07_tests/02_matching_tests.sql`
-23. `paws_and_match/07_tests/03_prozedur_tests.sql`
+20. `paws_and_match/05_prozeduren/10_tier_foto_setzen.sql`
+21. `paws_and_match/05_prozeduren/11_tier_foto_loeschen.sql`
+22. `paws_and_match/06_ausgabe/01_matching_ausgabe.sql`
+23. `paws_and_match/07_tests/00_testdaten_infrastruktur.sql`
+24. `paws_and_match/07_tests/01_orts_tests.sql`
+25. `paws_and_match/07_tests/02_matching_tests.sql`
+26. `paws_and_match/07_tests/03_prozedur_tests.sql`
+27. `paws_and_match/07_tests/04_extrem_tests.sql`
 
 ## Gut zu wissen
 
 - Man braucht MySQL 8.0.16 oder neuer (wegen CHECK-Constraints, CTEs und JSON_TABLE).
   Zielversion ist MySQL 8.4.13. Die dokumentierten Testzahlen sind gegen den aktuellen
   Stand verifiziert (vollstaendige Neuinstallation, zweimal hintereinander, alle drei
-  Testdateien und die UI-Tests, zuletzt 2026-11-26).
+  Testdateien und die UI-Tests, zuletzt 2026-11-29 nach der Bildverwaltung/Tabelle
+  `tier_bild`, siehe `team/tasks.md` Phase 9).
 - Bitte als UTF-8 ausfuehren, die Ortsnamen enthalten Umlaute.
 - Schritt 1 loescht eine vorhandene Datenbank `paws_match` komplett. Dadurch kann man die
   Installation beliebig oft wiederholen, alte Daten sind dann aber weg.
@@ -165,7 +170,9 @@ Die Skripte muessen genau in dieser Reihenfolge und in **einer** Sitzung laufen
 
 ## Tests
 
-Die drei Testskripte pruefen sich selbst und zeigen am Ende eine Zusammenfassung
+Die vier Testskripte (`01`-`04`) pruefen sich selbst und zeigen am Ende eine Zusammenfassung
 (`ALLE ... TESTS BESTANDEN`). Aenderungen laufen in Transaktionen, die zurueckgerollt werden,
-oder mit eigenen Testdaten ab ID 9001, die am Ende wieder geloescht werden. Die Demodaten
-bleiben also gleich.
+oder mit eigenen Testdaten ab ID 9001 bzw. 900001+ (Extremtests, `04_extrem_tests.sql`), die am
+Ende wieder geloescht werden. Die Demodaten bleiben also gleich. `00_testdaten_infrastruktur.sql`
+liefert dafuer die Hilfsprozeduren `sp_testdaten_generieren`/`sp_testdaten_aufraeumen` (synthetische
+Last-/Testdaten ab ID 900001, siehe `context/Testfälle.md`).

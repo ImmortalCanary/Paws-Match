@@ -15,6 +15,9 @@ python -m venv .venv
 # einmalig: Zugangsdaten eintragen
 cp ui/.env.example ui/.env        # Host, Port, Benutzer, Passwort anpassen
 
+# einmalig (und nach jeder Aenderung an assets/images/animals/): Demo-Tierfotos bereitstellen
+.venv/Scripts/python.exe scripts/bilder_seed.py
+
 # starten (aus dem Projektordner)
 .venv/Scripts/python.exe -m streamlit run ui/app.py
 ```
@@ -26,6 +29,16 @@ Die App öffnet sich unter <http://localhost:8501>.
 `../paws_and_match/08_oberflaeche/01_benutzerkonten.sql` (Schritt 23, legt die Anmeldekonten
 an). Skript 1 löscht die Datenbank komplett – nach jeder Neuinstallation muss Schritt 23
 deshalb erneut laufen.
+
+**Tierfotos (P9, Bildverwaltung):** `assets/images/animals/<tierart>/<slug>.<endung>`
+(Repo-Root) ist die dauerhaft versionierte Quelle der Demobilder. `ui/static/tierfotos/` ist
+nur die Laufzeit-Ablage, aus der Streamlit tatsächlich ausliefert (`enableStaticServing`,
+siehe `.streamlit/config.toml`) – sie wird **nicht** eingecheckt (siehe `.gitignore`) und muss
+deshalb nach jedem frischen Checkout bzw. jeder Änderung an `assets/images/animals/` einmal
+per `scripts/bilder_seed.py` neu befüllt werden (idempotent, überschreibt vorhandene
+gleichnamige Dateien). Das gilt nur für den lokalen Bildspeicher
+(`BILDSPEICHER_BACKEND=lokal`, Standard); bei `BILDSPEICHER_BACKEND=azure` entfällt dieser
+Schritt, siehe `ui/bildspeicher.py` und `ui/.env.example`.
 
 ## Rollen
 
@@ -50,6 +63,7 @@ Passwort jeweils `paws2026`. Interessentenprofile aus den Demodaten findet man �
 | `auth.py` | Anmeldung (bcrypt), Rollenprüfung `darf()` und `require()` |
 | `labels.py` | ASCII-Bezeichner der Datenbank → Anzeigetext mit Umlauten |
 | `bausteine.py` | Tierkarten, Score-Anzeige, Begründungsbalken, Tabellen, CSS |
+| `bildspeicher.py` | Speicherabstraktion für Tierfotos (lokal/Azure Blob Storage), siehe `docs/image-management-plan.md` |
 | `formulare.py` | Eingabebausteine; „Keine Angabe“ wird als NULL gespeichert |
 | `seiten/` | eine Datei je Seite mit einer Funktion `zeige()` |
 | `tests/` | pytest gegen die laufende Datenbank |

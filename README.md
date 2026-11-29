@@ -70,7 +70,7 @@ nachvollziehbaren Matching können die Mitarbeitenden gezielt die richtigen Leut
 | Tiere / Interessenten / Organisationen / Standorte | 100 / 20 / 39 / 33 |
 | Demo: geprüfte Tier-Mensch-Paare | 2.000 (100 × 20, `matching_score`) |
 | Demo: Vorschläge | 286 (`matching_vorschlaege`, verifiziert 2026-11-26 nach P5.2-Demodatenerweiterung) |
-| Automatische Tests | 62 Orts- + 56 Matching- + 88 Prozedur-Tests (SQL, alle bestanden) + 107 pytest-Tests (alle bestanden), verifiziert 2026-11-26 |
+| Automatische Tests | 62 Orts- + 56 Matching- + 114 Prozedur- + 162 Extrem-/Randfall-Tests (SQL, alle bestanden) + 137 pytest-Tests (alle bestanden), verifiziert 2026-11-29 |
 | Ziel-/Testsystem | MySQL Community Server 8.4.13; Vollinstallation zweimal hintereinander (Idempotenz) am 2026-11-26 fehlerfrei verifiziert |
 
 ---
@@ -91,7 +91,7 @@ paws_and_match/
   07_tests/                  <- automatische Tests
 ```
 
-**Datenbankinstallation:** Die 21 SQL-Dateien in der Reihenfolge aus
+**Datenbankinstallation:** Die 27 SQL-Dateien in der Reihenfolge aus
 [paws_and_match/README.md](paws_and_match/README.md) in einer Sitzung ausführen
 (MySQL Workbench oder `mysql`-Konsole, Zeichensatz UTF-8). Man braucht MySQL 8.0.16 oder neuer.
 Für die drei UI-Rollen Interessent, Mitarbeitende und Administration folgt anschließend das separate Benutzerkonten-Skript; Details stehen in Abschnitt 16.
@@ -119,10 +119,15 @@ Dadurch kann man die Installation beliebig oft wiederholen.
 | 16 | `05_prozeduren/06_vermittlung_beenden.sql` | Vermittlung beenden (Rückgabe) |
 | 17 | `05_prozeduren/07_interessent_loeschen.sql` | Löschen oder Anonymisieren |
 | 18 | `05_prozeduren/08_tier_loeschen.sql` | Tier hart löschen (ohne Historie) oder archivieren (mit Historie) |
-| 19 | `06_ausgabe/01_matching_ausgabe.sql` | Ergebnisübersicht für Profil 17 |
-| 20 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
-| 21 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
-| 22 | `07_tests/03_prozedur_tests.sql` | 88 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
+| 19 | `05_prozeduren/09_termin_status_setzen.sql` | Terminstatus setzen (vorgeschlagen/bestätigt/abgesagt/storniert) |
+| 20 | `05_prozeduren/10_tier_foto_setzen.sql` | Tierfoto hochladen/ersetzen |
+| 21 | `05_prozeduren/11_tier_foto_loeschen.sql` | Tierfoto löschen |
+| 22 | `06_ausgabe/01_matching_ausgabe.sql` | Ergebnisübersicht für Profil 17 |
+| 23 | `07_tests/00_testdaten_infrastruktur.sql` | Hilfsprozeduren für synthetische Last-/Testdaten (`sp_testdaten_generieren`/`_aufraeumen`) |
+| 24 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
+| 25 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
+| 26 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
+| 27 | `07_tests/04_extrem_tests.sql` | 162 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score) |
 
 ---
 
@@ -264,7 +269,7 @@ zu Hause ist. Beides geht in den Score ein.
 | name | VARCHAR | Name |
 | geburtsdatum, geburt_geschaetzt | DATE, BOOLEAN | Alter (ggf. geschätzt) |
 | geschlecht | ENUM | weiblich / männlich / unbekannt |
-| gewicht_kg, beschreibung, foto_url | | Beschreibende Angaben |
+| gewicht_kg, beschreibung | | Beschreibende Angaben |
 | status | ENUM | verfuegbar, reserviert, vermittelt, nicht_vermittelbar |
 | reserviert_fuer_bewerbung_id | FK → bewerbung | bei `reserviert` Pflicht: für welche Bewerbung (sonst NULL, per CHECK) |
 | aktivitaet | 1–5 | Energielevel (1 = ruhig, 5 = sehr aktiv) |
@@ -279,6 +284,17 @@ zu Hause ist. Beides geht in den Score ein.
 | min_erfahrung | 0–5 | nötige Erfahrung mit dieser Tierart |
 | monatskosten | € | erwartete Kosten pro Monat |
 | medizin_noetig | BOOLEAN | medizinische Versorgung nötig |
+
+**`tier_bild`**: höchstens ein hinterlegtes Foto je Tier (Referenz + Metadaten, keine BLOBs)
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| tier_id | FK → tier, UQ | Tier, dem das Foto gehört (höchstens eine Zeile je Tier) |
+| speicher_schluessel | VARCHAR | Pfad/Schlüssel im aktiven Bildspeicher (lokal oder Azure Blob Storage) |
+| content_type, groesse_bytes | VARCHAR, INT | Metadaten der Bilddatei |
+| ist_ki_generiert | BOOLEAN | kennzeichnet KI-generierte Demobilder |
+| hochgeladen_von, hochgeladen_am | FK → mitarbeiter (optional), DATETIME | wer/wann hochgeladen (NULL bei Demo-Seed) |
 
 **`interessent`**: ein Mensch, der ein Tier aufnehmen möchte, und seine Lebenssituation
 
