@@ -13,18 +13,17 @@ import labels
 import queries
 
 # Statusfarben (fest, nie fuer Serien verwendet) - an das Farbsystem aus bausteine.py
-# angelehnt (dieselben Toene wie die Score-Badges): Salbeigruen fuer "gut"/Mengenbalken,
-# Bernstein fuer "offen", gedaempftes Rot fuer "kritisch". Bewusst kein zusaetzlicher
-# Blauton mehr, um nicht eine weitere Farbfamilie einzufuehren (Meeting-Feedback P6-1).
-FARBE_GUT = "#3D7A5F"
-FARBE_OFFEN = "#D79B3D"
-FARBE_KRITISCH = "#B8463E"
-FARBE_MENGE = "#4F8670"
+# angelehnt (dieselben Toene wie die Score-Badges): Moosgruen fuer "gut"/Mengenbalken,
+# Honiggelb fuer "offen", gedaempftes Rot fuer "kritisch".
+FARBE_GUT = "#4F6F4F"
+FARBE_OFFEN = "#C9872E"
+FARBE_KRITISCH = "#A6453A"
+FARBE_MENGE = "#5C7A52"
 
-INK = "#52514e"
-MUTED = "#898781"
-GITTER = "#e1e0d9"
-ACHSE = "#c3c2b7"
+INK = "#3A332B"
+MUTED = "#8C8171"
+GITTER = "#EADFC7"
+ACHSE = "#D6C9A8"
 
 
 def _grundform(diagramm: alt.Chart) -> alt.Chart:
