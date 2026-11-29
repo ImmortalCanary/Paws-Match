@@ -3,19 +3,134 @@
 from __future__ import annotations
 
 import datetime as dt
+import io
 import uuid
 from typing import Any
 
 import streamlit as st
+from PIL import Image
 
 import auth
 import bausteine
+import bildspeicher
 import db
 import formulare
 import labels
 import queries
 
 _FLASH_KEY = "_flash_tiere"
+
+# --- Fotovalidierung (P9, siehe docs/image-management-plan.md Abschnitt 5) ---------------
+# Groessenlimit VOR dem Dekodieren (keine teure Bildoperation auf riesigen Dateien), danach
+# echte Inhaltspruefung statt nur der Dateiendung zu vertrauen: Image.open(...).verify() +
+# erneutes Oeffnen zur Format-/Massfeststellung, enge Whitelist nur JPEG/PNG/WEBP (keine SVG -
+# SVG kann aktives Markup enthalten). MAX_IMAGE_PIXELS begrenzt den Dekomprimierungsaufwand
+# gegen Dekompressionsbomben (kleine Datei, riesige entpackte Pixelzahl).
+_BILD_GROESSE_LIMIT_BYTES = 5 * 1024 * 1024  # 5 MB
+_ERLAUBTE_BILDFORMATE = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+Image.MAX_IMAGE_PIXELS = 40_000_000
+
+
+def _bild_validieren(datei: Any) -> tuple[bytes, str] | None:
+    """Prueft ein hochgeladenes Foto wirklich inhaltlich. Gibt (inhalt, content_type) zurueck,
+    wenn gueltig - zeigt sonst selbst einen st.error und gibt None zurueck. Reine
+    Oberflaechen-/Sicherheitsvalidierung, keine Fachlogik."""
+    inhalt = datei.getvalue()
+    if len(inhalt) > _BILD_GROESSE_LIMIT_BYTES:
+        st.error("Das Bild ist zu groß (maximal 5 MB).")
+        return None
+    try:
+        with Image.open(io.BytesIO(inhalt)) as pruefbild:
+            pruefbild.verify()
+        # verify() macht das Bildobjekt unbrauchbar fuer alles Weitere (Pillow-Doku) - fuer die
+        # tatsaechliche Format-/Dekodierpruefung deshalb ein frischer, zweiter Open-Aufruf.
+        with Image.open(io.BytesIO(inhalt)) as bild:
+            bild.load()
+            format_name = bild.format
+    except Exception:
+        st.error("Diese Datei ist kein gültiges Bild.")
+        return None
+    content_type = _ERLAUBTE_BILDFORMATE.get(format_name or "")
+    if not content_type:
+        st.error("Nur JPEG-, PNG- oder WEBP-Bilder sind erlaubt.")
+        return None
+    return inhalt, content_type
+
+
+def _foto_verarbeiten(
+    tier_id: int,
+    tierart_id: int | None,
+    tierarten: list[dict[str, Any]],
+    datei: Any,
+    entfernen: bool,
+    mitarbeiter_id: int | None,
+    ist_admin: bool,
+) -> None:
+    """Fotoentfernen/-ersetzen NACH dem Speichern des Steckbriefs selbst.
+
+    Reihenfolge wie in docs/image-management-plan.md Abschnitt 4 festgelegt: neue Datei immer
+    vor der DB-Referenz hochladen, alte Datei immer erst NACH dem DB-Commit loeschen - die
+    neuen Prozeduren sp_tier_foto_setzen/sp_tier_foto_loeschen committen selbst (wie
+    sp_reservieren & co., siehe db.py), die Reihenfolge unten haelt sich daran.
+
+    Ein Fehler hier laesst die bereits gespeicherten Steckbriefdaten unangetastet - nur das
+    Foto selbst bleibt dann unveraendert, mit einer eigenen Fehlermeldung.
+
+    Wichtig seit P9 (siehe context/ENTWICKLUNG.md Abschnitt 8f): mehrere Demo-Tiere koennen
+    denselben speicher_schluessel teilen (keine Eindeutigkeit mehr auf dieser Spalte) - vor dem
+    physischen Loeschen wird deshalb erst geprueft, ob noch ein anderes Tier denselben
+    Schluessel nutzt (queries.tier_bild_schluessel_in_benutzung), sonst wuerde ein geteiltes
+    Demo-Foto fuer alle anderen Tiere mitverschwinden. Ein frisch von hier hochgeladener,
+    UUID-basierter Schluessel kann dagegen nie geteilt sein - fuer dessen Aufraeumen bei einem
+    DB-Fehler (siehe unten) ist die Pruefung deshalb nicht noetig.
+    """
+    speicher = bildspeicher.speicher()
+    if entfernen:
+        try:
+            alter_schluessel = queries.tier_foto_loeschen(tier_id, mitarbeiter_id, ist_admin)
+        except db.DatenbankFehler as fehler:
+            bausteine.fehler_anzeigen(fehler)
+            return
+        if alter_schluessel and not queries.tier_bild_schluessel_in_benutzung(alter_schluessel):
+            speicher.loeschen(alter_schluessel)
+        return
+
+    if datei is None:
+        return
+
+    geprueft = _bild_validieren(datei)
+    if geprueft is None:
+        return
+    inhalt, content_type = geprueft
+
+    tierart_name = next((t["name"] for t in tierarten if t["id"] == tierart_id), None)
+    if tierart_name is None:
+        st.error("Foto konnte nicht gespeichert werden: Tierart unbekannt.")
+        return
+    try:
+        ordner = bildspeicher.tierart_ordner(tierart_name)
+    except ValueError as fehler:
+        st.error(str(fehler))
+        return
+
+    neuer_schluessel = speicher.hochladen(ordner, tier_id, inhalt, content_type)
+    try:
+        alter_schluessel = queries.tier_foto_setzen(
+            tier_id, neuer_schluessel, content_type, len(inhalt),
+            ist_ki_generiert=False, mitarbeiter_id=mitarbeiter_id, ist_admin=ist_admin,
+        )
+    except db.DatenbankFehler as fehler:
+        # Die neue Datei ist bereits geschrieben, aber nie referenziert worden - verwaist sie
+        # entsteht kein Korrektheitsproblem, nur verschwendeter Speicher (siehe Plan
+        # Abschnitt 4). Bestmoeglicher Aufraeumversuch, ohne einen zweiten Fehler zu riskieren.
+        try:
+            speicher.loeschen(neuer_schluessel)
+        except Exception:
+            pass
+        bausteine.fehler_anzeigen(fehler)
+        return
+    if alter_schluessel and not queries.tier_bild_schluessel_in_benutzung(alter_schluessel):
+        speicher.loeschen(alter_schluessel)
 
 
 def zeige() -> None:
@@ -272,8 +387,34 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
                     "Gewicht in kg", rohdaten.get("gewicht_kg"), maximum=200.0, schritt=0.5)
             daten["beschreibung"] = st.text_area(
                 "Beschreibung", value=rohdaten.get("beschreibung") or "")
-            daten["foto_url"] = st.text_input(
-                "Foto (Adresse im Netz)", value=rohdaten.get("foto_url") or "")
+
+            st.markdown("**Foto**")
+            if tier_id is None:
+                st.caption(
+                    "Ein Foto kann ergänzt werden, sobald das Tier gespeichert ist – "
+                    "dafür anschließend „Tier bearbeiten“ öffnen."
+                )
+                foto_datei = None
+                foto_entfernen = False
+            else:
+                bild_info = queries.tier_bild_fuer(tier_id)
+                if bild_info and bild_info.get("speicher_schluessel"):
+                    aktuelle_url = bildspeicher.speicher().url_fuer(
+                        bild_info["speicher_schluessel"]
+                    )
+                    if aktuelle_url:
+                        st.image(aktuelle_url, width=200)
+                    foto_entfernen = st.checkbox(
+                        "Aktuelles Foto entfernen", key=f"foto_entfernen_{tier_id}",
+                        help="Hat Vorrang vor einem gleichzeitig ausgewählten neuen Foto.",
+                    )
+                else:
+                    st.caption("Noch kein Foto hinterlegt.")
+                    foto_entfernen = False
+                foto_datei = st.file_uploader(
+                    "Neues Foto hochladen (ersetzt ein vorhandenes)",
+                    type=["jpg", "jpeg", "png", "webp"], key=f"foto_upload_{tier_id}",
+                )
 
         with reiter[1]:
             spalte_a, spalte_b = st.columns(2)
@@ -363,17 +504,6 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
         )
         return
 
-    # Gespeicherten XSS ueber foto_url verhindern: nur plausible Bild-URLs akzeptieren statt
-    # jeden Text ungeprueft zu uebernehmen (siehe bausteine.foto_url_gueltig).
-    foto_url = (daten.get("foto_url") or "").strip()
-    daten["foto_url"] = foto_url or None
-    if foto_url and not bausteine.foto_url_gueltig(foto_url):
-        st.error(
-            "Die Foto-Adresse muss mit http:// oder https:// beginnen und auf eine "
-            "Bilddatei verweisen (z. B. .jpg, .jpeg, .png, .gif, .webp)."
-        )
-        return
-
     anlage_token = st.session_state.get(token_schluessel) if tier_id is None else None
     try:
         with st.spinner("Wird gespeichert …"):
@@ -385,6 +515,16 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
     except db.DatenbankFehler as fehler:
         bausteine.fehler_anzeigen(fehler)
         return
+    # Fotoverarbeitung NACH dem erfolgreichen Speichern des Steckbriefs selbst, siehe
+    # _foto_verarbeiten-Docstring fuer die Reihenfolge-Begruendung. Beim Neuanlegen
+    # (tier_id war None) sind foto_datei/foto_entfernen oben bewusst leer geblieben - hier
+    # unten dann einfach nichts zu tun, mit der neuen `neue_id` waere es aber moeglich.
+    if foto_datei is not None or foto_entfernen:
+        with st.spinner("Foto wird verarbeitet …"):
+            _foto_verarbeiten(
+                neue_id, daten["tierart_id"], tierarten, foto_datei, foto_entfernen,
+                mitarbeiter_id, ist_admin,
+            )
     if tier_id is None:
         # Verbrauchten Token entfernen, damit das naechste "Neues Tier aufnehmen" einen neuen
         # bekommt - sonst wuerde ein zweites, tatsaechlich neues Tier wegen desselben Tokens

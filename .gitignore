@@ -11,3 +11,9 @@ __pycache__/
 /CLAUDE.md
 /.claude/
 /team/
+
+# Laufzeit-Ablage der Tierfotos (P9, Bildverwaltung): wird von scripts/bilder_seed.py aus
+# der versionierten Quelle assets/images/animals/ erzeugt, siehe ui/bildspeicher.py und
+# ui/README.md - keine eigene Quelle, nicht einchecken (vermeidet doppelt eingecheckte
+# Binaerdaten).
+/ui/static/tierfotos/

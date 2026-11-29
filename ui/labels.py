@@ -260,6 +260,9 @@ _WOERTER = {
     # test_umlaute.py::test_signal_meldungen_ohne_ascii_umlaut_reste gefunden.
     "gespraechs": "Gesprächs",
     "ungueltiger": "Ungültiger",
+    # Neuer SIGNAL-Text aus 05_prozeduren/10_tier_foto_setzen.sql (P9-1) - von QA per
+    # test_umlaute.py::test_signal_meldungen_ohne_ascii_umlaut_reste gefunden.
+    "speicherschluessel": "Speicherschlüssel",
 }
 
 _MUSTER = re.compile(r"\b(" + "|".join(sorted(_WOERTER, key=len, reverse=True)) + r")\b", re.IGNORECASE)

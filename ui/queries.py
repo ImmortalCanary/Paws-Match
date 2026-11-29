@@ -141,7 +141,7 @@ def kennzahlen() -> dict[str, Any]:
 # --- Tiere ------------------------------------------------------------------------------
 
 _TIER_BASIS = """
-    SELECT t.id, t.name AS tiername, t.status, t.geschlecht, t.beschreibung, t.foto_url,
+    SELECT t.id, t.name AS tiername, t.status, t.geschlecht, t.beschreibung,
            t.geburtsdatum, t.geburt_geschaetzt, t.gewicht_kg, t.aktivitaet,
            ta.id AS tierart_id, ta.name AS tierart,
            r.name AS rasse, g.name AS groesse, g.rang AS groesse_rang,
@@ -149,7 +149,8 @@ _TIER_BASIS = """
            s.id AS standort_id, s.name AS standort, s.art AS standortart,
            b.id AS bezirk_id, b.name AS bezirk, o.name AS ort,
            th.name AS tierheim,
-           TIMESTAMPDIFF(YEAR, t.geburtsdatum, CURDATE()) AS alter_jahre
+           TIMESTAMPDIFF(YEAR, t.geburtsdatum, CURDATE()) AS alter_jahre,
+           tb.speicher_schluessel, tb.ist_ki_generiert
     FROM tier t
     JOIN tierart ta ON ta.id = t.tierart_id
     JOIN standort s ON s.id = t.standort_id
@@ -159,6 +160,7 @@ _TIER_BASIS = """
     LEFT JOIN tier_rasse r ON r.id = t.rasse_id
     LEFT JOIN tier_groesse g ON g.id = t.groesse_id
     LEFT JOIN pflegeaufwand p ON p.id = t.pflegeaufwand_id
+    LEFT JOIN tier_bild tb ON tb.tier_id = t.id
 """
 
 
@@ -236,9 +238,12 @@ def tier_gesundheit(tier_id: int) -> list[dict[str, Any]]:
     )
 
 
+# "foto_url" ist seit P9 (Bildverwaltung) KEINE Spalte von tier mehr - Tierfotos leben in
+# der eigenen Tabelle tier_bild (siehe tier_bild_fuer/tier_foto_setzen/tier_foto_loeschen
+# unten sowie docs/image-management-plan.md Abschnitt 2).
 TIER_SPALTEN = [
     "standort_id", "tierart_id", "name", "geburtsdatum", "geburt_geschaetzt", "geschlecht",
-    "gewicht_kg", "beschreibung", "foto_url", "rasse_id", "groesse_id", "pflegeaufwand_id",
+    "gewicht_kg", "beschreibung", "rasse_id", "groesse_id", "pflegeaufwand_id",
     "aktivitaet", "min_wohnflaeche", "garten_noetig", "treppen_vermeiden", "kinder_ok",
     "hund_ok", "katze_ok", "kleintiere_ok", "min_zeit", "max_allein", "min_erfahrung",
     "monatskosten", "medizin_noetig",
@@ -547,6 +552,74 @@ def tier_loeschen(tier_id: int, mitarbeiter_id: int | None, ist_admin: bool) -> 
         "sp_tier_loeschen", (tier_id, mitarbeiter_id, 1 if ist_admin else 0, "")
     )
     return str(ergebnis[3]) if len(ergebnis) > 3 else ""
+
+
+# --- Tierfotos (P9, tier_bild) -----------------------------------------------------------
+
+
+def tier_bild_schluessel_in_benutzung(speicher_schluessel: str) -> bool:
+    """Ob ein speicher_schluessel noch von irgendeinem Tier referenziert wird.
+
+    Seit P9 (siehe context/ENTWICKLUNG.md Abschnitt 8f) gibt es auf speicher_schluessel KEINE
+    Eindeutigkeit mehr - mehrere Demo-Tiere derselben Rasse/Art koennen bewusst dasselbe
+    Bild teilen. Vor dem physischen Loeschen einer Datei aus dem Bildspeicher (siehe
+    mitarbeiter_tiere._foto_verarbeiten) muss deshalb geprueft werden, ob noch ein ANDERES
+    Tier denselben Schluessel nutzt - sonst wuerde das Foto eines anderen Tieres mitgeloescht.
+    """
+    return bool(ein_wert(
+        "SELECT EXISTS(SELECT 1 FROM tier_bild WHERE speicher_schluessel = %s)",
+        [speicher_schluessel],
+    ))
+
+
+def tier_bild_fuer(tier_id: int) -> dict[str, Any] | None:
+    """Das hinterlegte Foto eines Tieres (tier_bild), falls vorhanden - fuer das
+    Bearbeitungsformular (mitarbeiter_tiere.py), das den aktuellen Zustand unabhaengig von der
+    groesseren, bereits gejointen _TIER_BASIS-Abfrage braucht."""
+    return eine_zeile(
+        "SELECT id, speicher_schluessel, content_type, groesse_bytes, ist_ki_generiert, "
+        "hochgeladen_von, hochgeladen_am FROM tier_bild WHERE tier_id = %s",
+        [tier_id],
+    )
+
+
+def tier_foto_setzen(
+    tier_id: int,
+    speicher_schluessel: str,
+    content_type: str,
+    groesse_bytes: int,
+    ist_ki_generiert: bool,
+    mitarbeiter_id: int | None,
+    ist_admin: bool,
+) -> str | None:
+    """sp_tier_foto_setzen: Foto setzen/ersetzen. Gibt den VORHERIGEN speicher_schluessel
+    zurueck (oder None, wenn es noch kein Foto gab) - der Aufrufer loescht die alte Datei aus
+    dem Bildspeicher erst NACH diesem (bereits committeten) Aufruf, nie davor (siehe
+    docs/image-management-plan.md Abschnitt 4). `mitarbeiter_id`/`ist_admin` werden 1:1 wie bei
+    tier_speichern durchgereicht - die eigentliche Standortberechtigungspruefung liegt
+    ausschliesslich im Trigger trg_tier_bild_standort_pruefen_insert/_update
+    (01_grundlage/03_tabellen_anlegen.sql), hier nur Aufruf und Rueckgabe des OUT-Parameters.
+    """
+    ergebnis = prozedur_mit_rueckgabe(
+        "sp_tier_foto_setzen",
+        (
+            tier_id, speicher_schluessel, content_type, groesse_bytes,
+            1 if ist_ki_generiert else 0, mitarbeiter_id, 1 if ist_admin else 0, "",
+        ),
+    )
+    alter_schluessel = ergebnis[7] if len(ergebnis) > 7 else None
+    return str(alter_schluessel) if alter_schluessel else None
+
+
+def tier_foto_loeschen(tier_id: int, mitarbeiter_id: int | None, ist_admin: bool) -> str | None:
+    """sp_tier_foto_loeschen: Foto entfernen. Gibt den geloeschten speicher_schluessel zurueck
+    (oder None, wenn es gar kein Foto gab) - der Aufrufer entfernt die Datei aus dem
+    Bildspeicher erst NACH diesem (bereits committeten) Aufruf."""
+    ergebnis = prozedur_mit_rueckgabe(
+        "sp_tier_foto_loeschen", (tier_id, mitarbeiter_id, 1 if ist_admin else 0, "")
+    )
+    alter_schluessel = ergebnis[3] if len(ergebnis) > 3 else None
+    return str(alter_schluessel) if alter_schluessel else None
 
 
 # --- Matching ---------------------------------------------------------------------------

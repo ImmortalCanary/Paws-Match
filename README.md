@@ -264,7 +264,7 @@ zu Hause ist. Beides geht in den Score ein.
 | name | VARCHAR | Name |
 | geburtsdatum, geburt_geschaetzt | DATE, BOOLEAN | Alter (ggf. geschätzt) |
 | geschlecht | ENUM | weiblich / männlich / unbekannt |
-| gewicht_kg, beschreibung, foto_url | | Beschreibende Angaben |
+| gewicht_kg, beschreibung | | Beschreibende Angaben |
 | status | ENUM | verfuegbar, reserviert, vermittelt, nicht_vermittelbar |
 | reserviert_fuer_bewerbung_id | FK → bewerbung | bei `reserviert` Pflicht: für welche Bewerbung (sonst NULL, per CHECK) |
 | aktivitaet | 1–5 | Energielevel (1 = ruhig, 5 = sehr aktiv) |
@@ -279,6 +279,17 @@ zu Hause ist. Beides geht in den Score ein.
 | min_erfahrung | 0–5 | nötige Erfahrung mit dieser Tierart |
 | monatskosten | € | erwartete Kosten pro Monat |
 | medizin_noetig | BOOLEAN | medizinische Versorgung nötig |
+
+**`tier_bild`**: höchstens ein hinterlegtes Foto je Tier (Referenz + Metadaten, keine BLOBs)
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| tier_id | FK → tier, UQ | Tier, dem das Foto gehört (höchstens eine Zeile je Tier) |
+| speicher_schluessel | VARCHAR | Pfad/Schlüssel im aktiven Bildspeicher (lokal oder Azure Blob Storage) |
+| content_type, groesse_bytes | VARCHAR, INT | Metadaten der Bilddatei |
+| ist_ki_generiert | BOOLEAN | kennzeichnet KI-generierte Demobilder |
+| hochgeladen_von, hochgeladen_am | FK → mitarbeiter (optional), DATETIME | wer/wann hochgeladen (NULL bei Demo-Seed) |
 
 **`interessent`**: ein Mensch, der ein Tier aufnehmen möchte, und seine Lebenssituation
 

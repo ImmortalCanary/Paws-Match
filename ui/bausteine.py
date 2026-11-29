@@ -9,6 +9,7 @@ from typing import Any, Sequence
 import pandas as pd
 import streamlit as st
 
+import bildspeicher
 import labels
 import queries
 
@@ -165,6 +166,15 @@ CSS = """
     background: var(--pm-surface-alt); display: flex; align-items: center; justify-content: center;
 }
 .pm-foto-leer svg { width: 44px; height: 44px; fill: var(--pm-muted-score); }
+/* Clientseitiger Fallback bei nicht ladbarem Foto (abgelaufene SAS-URL, verwaister
+   Speicherschluessel, Netzwerkfehler) - siehe tier_kopf(). Liegt unsichtbar als naechstes
+   Geschwisterelement des <img> bereit, das onerror-Attribut blendet es per Inline-Skript ein,
+   ohne einen serverseitigen Erreichbarkeits-Check bei jedem Seitenaufruf zu brauchen. */
+.pm-foto-wrap .pm-foto-leer-overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: var(--pm-surface-alt); border-radius: 14px;
+}
+.pm-foto-wrap .pm-foto-leer-overlay svg { width: 44px; height: 44px; fill: var(--pm-muted-score); }
 
 /* Streamlit-eigene Elemente behutsam an die Palette angleichen, ohne deren Struktur
    anzufassen - ausschliesslich stabile, von Streamlit selbst als Hooks vorgesehene
@@ -260,22 +270,6 @@ _PFOTEN_SVG = (
     's2.4.4 3.5.7c1.9.6 3.5-.6 3.5-2.5 0-3.3-3.6-5.9-7-5.9z"/></svg>'
 )
 
-# Bekannte Bildendungen fuer die Plausibilitaetspruefung von foto_url (siehe
-# foto_url_gueltig). Reine UI-Vorsichtsmassnahme gegen gespeicherten XSS - keine Fachregel.
-BILD_ENDUNGEN = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp", ".svg")
-_FOTO_URL_MUSTER = re.compile(r"^https?://[^\s<>\"']+$", re.IGNORECASE)
-
-# Zusaetzlich zu http(s)-URLs erlaubtes, eng gefasstes lokales Schema fuer die 25
-# KI-generierten Demo-Tierfotos (siehe paws_and_match/03_demo_daten/01_demo_profile.sql,
-# Abschnitt "Demo-Tierfotos"): Streamlit liefert Dateien aus ui/static/ unter
-# /app/static/... aus (enableStaticServing in .streamlit/config.toml). Genau dieses eine
-# Praefix ist erlaubt, kein beliebiger lokaler Pfad - die Zeichenklasse laesst weder "/"
-# noch ".." im Dateinamen zu, Pfad-Traversal ist damit ausgeschlossen, ohne die
-# Sicherheitsabsicht von foto_url_gueltig (keine Attributumgehung, keine beliebigen URLs)
-# aufzuweichen.
-_FOTO_URL_LOKAL_MUSTER = re.compile(r"^/app/static/tierfotos/[A-Za-z0-9._-]+$")
-
-
 _EMAIL_MUSTER = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
@@ -291,33 +285,6 @@ def email_gueltig(email: str | None) -> bool:
     if not email or not email.strip():
         return False
     return bool(_EMAIL_MUSTER.match(email.strip()))
-
-
-def foto_url_gueltig(url: str | None) -> bool:
-    """Grobe Plausibilitaetspruefung fuer Bild-Adressen.
-
-    Erlaubt zwei Formen, beide muessen zusaetzlich auf eine bekannte Bildendung enden
-    (BILD_ENDUNGEN):
-    - http(s)-URLs ohne Leerzeichen/Anfuehrungszeichen/Winkelklammern (die fuer einen
-      Angriff auf das umgebende HTML-Attribut noetig waeren); ein Query-String oder
-      Textanker danach ist hier erlaubt.
-    - das eine, fest definierte lokale Praefix /app/static/tierfotos/<dateiname> fuer die
-      per enableStaticServing ausgelieferten Demo-Tierfotos (siehe
-      _FOTO_URL_LOKAL_MUSTER). Kein Query-String/Anker, kein "/" oder ".." im Dateinamen -
-      Pfad-Traversal oder ein Sprung auf ein anderes Verzeichnis ist damit ausgeschlossen.
-
-    Ein leerer Wert gilt als gueltig (kein Foto). Dies ist reine Oberflaechen-Validierung,
-    keine Fachregel - es gibt dafuer keinen CHECK-Constraint in der Datenbank.
-    """
-    if not url or not url.strip():
-        return True
-    url = url.strip()
-    if _FOTO_URL_MUSTER.match(url):
-        pfad = url.split("?", 1)[0].split("#", 1)[0]
-        return pfad.lower().endswith(BILD_ENDUNGEN)
-    if _FOTO_URL_LOKAL_MUSTER.match(url) and ".." not in url:
-        return url.lower().endswith(BILD_ENDUNGEN)
-    return False
 
 
 def stil_laden() -> None:
@@ -400,26 +367,42 @@ def alter_text(zeile: dict[str, Any]) -> str:
 def tier_kopf(zeile: dict[str, Any]) -> None:
     """Foto bzw. Platzhalter, Name und Kurzangaben eines Tieres.
 
-    Sicherheitshinweis: foto_url_gueltig() wird hier zusaetzlich zur Pruefung beim Speichern
-    (mitarbeiter_tiere.py) erneut angewendet, und der Wert wird escaped, bevor er in rohes
-    HTML eingebettet wird. So bleibt die Anzeige auch dann sicher, wenn bereits ungueltige
-    Werte in der Datenbank stehen (Altdaten, direkte DB-Aenderung o. Ae.) - gespeicherter XSS
-    ueber foto_url ist damit an zwei Stellen abgedeckt, nicht nur beim Speichern (gilt
-    gleichermassen fuer http(s)- wie fuer lokale /app/static/-Pfade, siehe
-    foto_url_gueltig()).
+    Bildquelle ist seit P9 (Bildverwaltung) ausschliesslich die Tabelle tier_bild statt der
+    frueheren Spalte tier.foto_url - `zeile` muss dafuer `speicher_schluessel` und
+    `ist_ki_generiert` enthalten (siehe queries._TIER_BASIS, LEFT JOIN tier_bild).
+    bildspeicher.url_fuer() uebersetzt den reinen Speicherschluessel erst hier in eine
+    anzeigbare Adresse (Passthrough beim lokalen Speicher, kurzlebige lese-only SAS-URL bei
+    Azure) - die Erzeugung passiert bei jedem Seitenaufruf neu, es wird nichts gespeichert.
 
-    KI-Kennzeichnung: alle derzeit hinterlegten Demo-Fotos sind KI-generiert (siehe
-    paws_and_match/03_demo_daten/01_demo_profile.sql) - deshalb bekommt jedes tatsaechlich
-    angezeigte Foto pauschal das Badge "KI-generiertes Bild", statt das je Tier in der DB zu
-    unterscheiden. Kaemen spaeter echte Fotos hinzu, bräuchte es dafuer eine eigene Spalte
-    (z. B. tier.foto_ist_ki) und eine Fallunterscheidung hier - aktuell nicht erforderlich.
+    Sicherheitshinweis: die Adresse wird escaped, bevor sie in rohes HTML eingebettet wird
+    (frueher bei foto_url genauso) - ein gespeicherter XSS ueber ein frei eingegebenes
+    foto_url-Textfeld ist seit der Umstellung auf echten Datei-Upload (mitarbeiter_tiere.py)
+    strukturell ausgeschlossen: Mitarbeitende tippen keine URL mehr ein, der Schluessel wird
+    serverseitig beim Hochladen erzeugt.
+
+    KI-Kennzeichnung: `ist_ki_generiert` kommt jetzt direkt aus tier_bild statt pauschal fuer
+    jedes Foto angenommen zu werden - nur echte KI-generierte Demo-Fotos zeigen das Badge.
+
+    Fallback bei nicht ladbarem Bild (abgelaufene SAS-URL, verwaister Schluessel,
+    Netzwerkfehler): clientseitig ueber das onerror-Attribut des <img>-Tags, das auf den
+    direkt danebenliegenden Platzhalter umschaltet (siehe .pm-foto-leer-overlay in der CSS) -
+    kein serverseitiger Erreichbarkeits-Check bei jedem Seitenaufruf, der bei Azure-Latenz
+    jede Seite verlangsamen wuerde.
     """
-    foto = zeile.get("foto_url")
-    if foto and foto_url_gueltig(foto):
+    url = bildspeicher.speicher().url_fuer(zeile.get("speicher_schluessel"))
+    if url:
+        ki_badge = (
+            '<span class="pm-foto-ki">KI-generiertes Bild</span>'
+            if zeile.get("ist_ki_generiert") else ""
+        )
         st.markdown(
-            f'<div class="pm-foto-wrap"><img class="pm-foto" '
-            f'src="{html.escape(foto.strip(), quote=True)}">'
-            '<span class="pm-foto-ki">KI-generiertes Bild</span></div>',
+            '<div class="pm-foto-wrap">'
+            f'<img class="pm-foto" src="{html.escape(url, quote=True)}" '
+            "onerror=\"this.onerror=null; this.style.display='none'; "
+            "this.nextElementSibling.style.display='flex';\">"
+            f'<div class="pm-foto-leer-overlay">{symbol(zeile.get("tierart"))}</div>'
+            f"{ki_badge}"
+            "</div>",
             unsafe_allow_html=True,
         )
     else:

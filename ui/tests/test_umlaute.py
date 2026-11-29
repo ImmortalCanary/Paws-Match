@@ -25,10 +25,14 @@ _UNBEDENKLICH = {
     # "ue"/"eu" aus Latein-Wurzeln oder Flexionsendungen, kein Umlaut: individu-ell, neu-e(n/s).
     "individuell", "individuelle", "individuellen", "individuelles", "individuellem",
     "neu", "neue", "neuen", "neues", "neuer", "neuem",
+    # Nach labels.mit_umlauten() korrigierte Woerter (also bereits mit echtem ue), die ihr
+    # eigenes "ss" aus der richtigen deutschen Schreibweise behalten (Schluessel -> Schlüssel,
+    # seit P9/sp_tier_foto_setzen.sql) - kein zweiter, uebersehener ASCII-Umlaut-Rest.
+    "schlüssel",
 }
 
 # Spalten, die bewusst nicht geprueft werden (Kennungen, keine Fliesstexte).
-_IGNORIERTE_SPALTEN = {"email", "foto_url", "website", "ags", "schluessel", "suchname",
+_IGNORIERTE_SPALTEN = {"email", "website", "ags", "schluessel", "suchname",
                        "plz", "name"}  # 'name' separat behandelt: Eigennamen (Orte) ausgenommen
 
 _MUSTER = re.compile(r"\b[A-Za-zÄÖÜäöüß]*(?:ae|oe|ue|ss)[A-Za-zÄÖÜäöüß]*\b")

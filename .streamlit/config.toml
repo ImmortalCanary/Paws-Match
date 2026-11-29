@@ -15,6 +15,6 @@ gatherUsageStats = false
 [server]
 runOnSave = true
 # Liefert Dateien aus ui/static/ (z. B. die Demo-Tierfotos in ui/static/tierfotos/) unter
-# /app/static/... aus - siehe ui/bausteine.py foto_url_gueltig()/tier_kopf() fuer das
-# erlaubte lokale Pfadschema. Ohne dieses Flag liefert Streamlit den static-Ordner nicht aus.
+# /app/static/... aus - siehe ui/bausteine.py tier_kopf() fuer das erlaubte lokale
+# Pfadschema. Ohne dieses Flag liefert Streamlit den static-Ordner nicht aus.
 enableStaticServing = true
