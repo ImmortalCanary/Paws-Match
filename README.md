@@ -154,62 +154,68 @@ werden. Die Testskripte (23 bis 27) prüfen sich selbst und zeigen am Ende eine 
 
 ### 4.1 Überblick (ER-Diagramm)
 
+Das Diagramm zeigt alle 40 Tabellen und die 55 Fremdschlüsselbeziehungen. Weil das Modell insgesamt 213 Attribute hat, stehen sie in den Diagrammen der einzelnen Gruppen (Abschnitt 4.2 bis 4.8). Wie sich das Modell aus dem ersten Entwurf entwickelt hat, steht in [Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand). Die Kardinalitäten sind aus dem Schema abgeleitet: ein Kreis auf der Elternseite heißt, dass der Verweis optional ist (Fremdschlüssel darf `NULL` sein), und auf der Kindseite bedeutet „null oder ein“ statt „null bis viele“, dass höchstens ein Datensatz verweisen darf (`UNIQUE`).
+
 ```mermaid
 erDiagram
-    bundesland ||--o{ ort : umfasst
-    suchzone ||--o{ ort : gruppiert
-    ort ||--o{ bezirk : gliedert
+    bewerbung |o--o{ benachrichtigung : "betrifft"
+    interessent ||--o{ benachrichtigung : "erhaelt"
+    mitarbeiter |o--o| benutzerkonto : "Login von"
+    interessent ||--o{ bewerbung : "stellt"
+    tier ||--o{ bewerbung : "erhaelt"
+    ort ||--o{ bezirk : "gliedert"
     bezirk ||--o{ bezirk_alias : "auch genannt"
-    bezirk ||--o{ standort : "liegt in"
-    ort ||--o{ standort : "Gemeinde des Standorts"
+    tierart |o--o{ gesundheitsmerkmal : "gilt fuer"
+    arbeitsmodell |o--o{ interessent : "arbeitet im Modell"
     bezirk |o--o{ interessent : "wohnt in"
-    tierheim ||--o{ standort : betreibt
-    standort ||--o{ mitarbeiter : beschaeftigt
-    standort ||--o{ tier : beherbergt
-    tierart ||--o{ tier : "ist Art von"
-    tierart ||--o{ tier_rasse : hat
-    tier_rasse |o--o{ tier : "Rasse von"
+    suchzone |o--o{ interessent : "sucht bis Zone"
+    pflegeaufwand |o--o{ interessent : "akzeptiert bis"
+    wohnform |o--o{ interessent : "wohnt in Form"
+    beduerfnis ||--o{ interessent_beduerfnis : "betrifft"
+    interessent ||--o{ interessent_beduerfnis : "bestaetigt"
+    charakter ||--o{ interessent_charakter : "gewuenscht"
+    interessent ||--o{ interessent_charakter : "wuenscht"
+    tier_groesse ||--o{ interessent_groesse : "gewuenscht"
+    interessent ||--o{ interessent_groesse : "wuenscht"
+    interessent ||--o{ interessent_standort : "bevorzugt"
+    standort ||--o{ interessent_standort : "bevorzugt von"
+    interessent ||--o{ interessent_tierart : "wuenscht"
+    tierart ||--o{ interessent_tierart : "gewuenscht"
+    interessent ||--o{ interessent_tiererfahrung : "hat"
+    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit"
+    matching_kategorie ||--o| matching_gewichtung : "gewichtet"
+    interessent ||--o{ merkliste : "merkt"
+    tier ||--o{ merkliste : "gemerkt"
+    standort ||--o{ mitarbeiter : "beschaeftigt"
+    bundesland ||--o{ ort : "umfasst"
+    suchzone |o--o{ ort : "gruppiert"
+    bezirk |o--o{ standort : "liegt in"
+    ort ||--o{ standort : "Gemeinde von"
+    tierheim ||--o{ standort : "betreibt"
+    bewerbung ||--o{ termin : "hat"
+    mitarbeiter ||--o{ termin : "fuehrt"
     tier_groesse |o--o{ tier : "Groesse von"
     pflegeaufwand |o--o{ tier : "Aufwand von"
-
-    tier ||--o{ tier_charakter : hat
-    charakter ||--o{ tier_charakter : ""
-    tier ||--o{ tier_beduerfnis : hat
-    beduerfnis ||--o{ tier_beduerfnis : ""
-    tier ||--o{ tier_gesundheit : hat
-    gesundheitsmerkmal ||--o{ tier_gesundheit : ""
-
-    wohnform |o--o{ interessent : ""
-    arbeitsmodell |o--o{ interessent : ""
-    interessent ||--o{ interessent_tierart : wuenscht
-    tierart ||--o{ interessent_tierart : ""
-    interessent ||--o{ interessent_charakter : wuenscht
-    charakter ||--o{ interessent_charakter : ""
-    interessent ||--o{ interessent_beduerfnis : bestaetigt
-    beduerfnis ||--o{ interessent_beduerfnis : ""
-    interessent ||--o{ interessent_groesse : wuenscht
-    tier_groesse ||--o{ interessent_groesse : ""
-    interessent ||--o{ interessent_standort : bevorzugt
-    standort ||--o{ interessent_standort : ""
-    interessent ||--o{ interessent_tiererfahrung : hat
-    tierart ||--o{ interessent_tiererfahrung : ""
-
-    interessent ||--o{ merkliste : merkt
-    tier ||--o{ merkliste : ""
-    interessent ||--o{ bewerbung : stellt
-    tier ||--o{ bewerbung : erhaelt
-    bewerbung ||--o{ termin : hat
-    mitarbeiter ||--o{ termin : fuehrt
-    bewerbung ||--o| vermittlung : fuehrt_zu
-    tier ||--o{ vermittlung : ""
-    mitarbeiter ||--o{ vermittlung : schliesst_ab
-
-    tier ||--o| tier_bild : "hat Foto"
+    tier_rasse ||--o{ tier : "Rasse von"
+    bewerbung |o--o{ tier : "reserviert fuer"
+    standort ||--o{ tier : "beherbergt"
+    tierart ||--o{ tier : "ist Art von"
+    tier |o--o{ tier_anlage_token : "legt an"
+    beduerfnis ||--o{ tier_beduerfnis : "betrifft"
+    tier ||--o{ tier_beduerfnis : "hat"
     mitarbeiter |o--o{ tier_bild : "laedt hoch"
-    interessent ||--o{ benachrichtigung : erhaelt
-    bewerbung |o--o{ benachrichtigung : betrifft
-    bewerbung |o--o| tier : "reserviert fuer"
-    mitarbeiter |o--o| benutzerkonto : "Login von"
+    tier ||--o| tier_bild : "hat Foto"
+    charakter ||--o{ tier_charakter : "beschreibt"
+    tier ||--o{ tier_charakter : "hat"
+    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
+    tier ||--o{ tier_gesundheit : "hat"
+    tierart ||--o{ tier_rasse : "hat Rassen"
+    bewerbung ||--o| vermittlung : "fuehrt zu"
+    mitarbeiter ||--o{ vermittlung : "schliesst ab"
+    tier ||--o{ vermittlung : "betrifft"
+
+    einstellung
+    matching_einstellung
 ```
 
 Die 39 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 40. Tabelle
@@ -230,6 +236,66 @@ Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
 `BOOLEAN` heißt 1 = ja, 0 = nein, `NULL` = unbekannt.
 
 ### 4.2 Gruppe A: Organisation
+
+Zu dieser Gruppe zeigt das Diagramm auch `benutzerkonto`, die 40. Tabelle aus dem optionalen UI-Setup (Schritt 28).
+
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    mitarbeiter |o--o| benutzerkonto : "Login von"
+    standort ||--o{ interessent_standort : "bevorzugt von"
+    standort ||--o{ mitarbeiter : "beschaeftigt"
+    bezirk |o--o{ standort : "liegt in"
+    ort ||--o{ standort : "Gemeinde von"
+    tierheim ||--o{ standort : "betreibt"
+    mitarbeiter ||--o{ termin : "fuehrt"
+    standort ||--o{ tier : "beherbergt"
+    mitarbeiter |o--o{ tier_bild : "laedt hoch"
+    mitarbeiter ||--o{ vermittlung : "schliesst ab"
+
+    benutzerkonto {
+        int id PK
+        varchar email UK
+        varchar passwort_hash
+        enum rolle "mitarbeiter/admin"
+        int mitarbeiter_id FK
+        boolean aktiv
+        datetime angelegt_am
+    }
+    mitarbeiter {
+        int id PK
+        int standort_id FK
+        varchar name
+        varchar email UK
+    }
+    standort {
+        int id PK
+        int tierheim_id FK
+        varchar name
+        enum art "tierheim/auffangstation/katzenhaus/pflegestellen/pflegeverein"
+        int ort_id FK
+        int bezirk_id FK
+        varchar strasse "optional"
+        char plz "optional"
+        decimal breitengrad "optional"
+        decimal laengengrad "optional"
+        varchar quelle_url "optional"
+        date geprueft_am "optional"
+        enum datenstatus "verifiziert/zu_pruefen"
+        int kapazitaet "optional"
+    }
+    tierheim {
+        int id PK
+        varchar name
+        varchar email "optional"
+        varchar website "optional"
+        enum datenstatus "verifiziert/zu_pruefen"
+        varchar quelle_url "optional"
+        date geprueft_am "optional"
+    }
+```
+
 
 **`tierheim`**: ein Tierschutzverein bzw. Träger
 
@@ -264,7 +330,86 @@ Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
 | standort_id | FK → standort | Arbeitsort (darf nur Tiere dieses Standorts vermitteln) |
 | name, email | VARCHAR | fiktives Demo-Team mit example.org-Adresse |
 
+**`benutzerkonto`** (optional, Schritt 28): Anmeldung der Mitarbeitenden und Administration
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| email | VARCHAR, UQ | Anmeldename (Format geprüft) |
+| passwort_hash | VARCHAR | bcrypt-Hash, nie Klartext |
+| rolle | ENUM | `mitarbeiter` oder `admin` |
+| mitarbeiter_id | FK → mitarbeiter, UQ, optional | Pflicht für Mitarbeiterkonten, bei Admin `NULL` (per CHECK) |
+| aktiv, angelegt_am | BOOLEAN, DATETIME | Konto aktiv, Anlagezeitpunkt |
+
 ### 4.3 Gruppe B: Kataloge
+
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    tierart |o--o{ gesundheitsmerkmal : "gilt fuer"
+    arbeitsmodell |o--o{ interessent : "arbeitet im Modell"
+    pflegeaufwand |o--o{ interessent : "akzeptiert bis"
+    wohnform |o--o{ interessent : "wohnt in Form"
+    beduerfnis ||--o{ interessent_beduerfnis : "betrifft"
+    charakter ||--o{ interessent_charakter : "gewuenscht"
+    tier_groesse ||--o{ interessent_groesse : "gewuenscht"
+    tierart ||--o{ interessent_tierart : "gewuenscht"
+    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit"
+    tier_groesse |o--o{ tier : "Groesse von"
+    pflegeaufwand |o--o{ tier : "Aufwand von"
+    tier_rasse ||--o{ tier : "Rasse von"
+    tierart ||--o{ tier : "ist Art von"
+    beduerfnis ||--o{ tier_beduerfnis : "betrifft"
+    charakter ||--o{ tier_charakter : "beschreibt"
+    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
+    tierart ||--o{ tier_rasse : "hat Rassen"
+
+    arbeitsmodell {
+        int id PK
+        varchar name UK
+        decimal anwesenheit
+    }
+    beduerfnis {
+        int id PK
+        varchar name UK
+    }
+    charakter {
+        int id PK
+        varchar name UK
+    }
+    gesundheitsmerkmal {
+        int id PK
+        varchar name UK
+        varchar beschreibung "optional"
+        boolean belastend
+        int gilt_fuer_tierart_id FK
+    }
+    pflegeaufwand {
+        int id PK
+        varchar name UK
+        int rang UK
+    }
+    tier_groesse {
+        int id PK
+        varchar name UK
+        int rang UK
+    }
+    tier_rasse {
+        int id PK
+        int tierart_id FK
+        varchar name
+    }
+    tierart {
+        int id PK
+        varchar name UK
+    }
+    wohnform {
+        int id PK
+        varchar name UK
+    }
+```
+
 
 | Tabelle | Spalten | Inhalt (Stammdaten) |
 |---|---|---|
@@ -285,6 +430,120 @@ Dokumentation (geimpft); `anwesenheit` sagt, welchen Anteil des Tages jemand üb
 zu Hause ist. Beides geht in den Score ein.
 
 ### 4.4 Gruppe C: Profile
+
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    interessent ||--o{ benachrichtigung : "erhaelt"
+    interessent ||--o{ bewerbung : "stellt"
+    tier ||--o{ bewerbung : "erhaelt"
+    arbeitsmodell |o--o{ interessent : "arbeitet im Modell"
+    bezirk |o--o{ interessent : "wohnt in"
+    suchzone |o--o{ interessent : "sucht bis Zone"
+    pflegeaufwand |o--o{ interessent : "akzeptiert bis"
+    wohnform |o--o{ interessent : "wohnt in Form"
+    interessent ||--o{ interessent_beduerfnis : "bestaetigt"
+    interessent ||--o{ interessent_charakter : "wuenscht"
+    interessent ||--o{ interessent_groesse : "wuenscht"
+    interessent ||--o{ interessent_standort : "bevorzugt"
+    interessent ||--o{ interessent_tierart : "wuenscht"
+    interessent ||--o{ interessent_tiererfahrung : "hat"
+    interessent ||--o{ merkliste : "merkt"
+    tier ||--o{ merkliste : "gemerkt"
+    tier_groesse |o--o{ tier : "Groesse von"
+    pflegeaufwand |o--o{ tier : "Aufwand von"
+    tier_rasse ||--o{ tier : "Rasse von"
+    bewerbung |o--o{ tier : "reserviert fuer"
+    standort ||--o{ tier : "beherbergt"
+    tierart ||--o{ tier : "ist Art von"
+    tier |o--o{ tier_anlage_token : "legt an"
+    tier ||--o{ tier_beduerfnis : "hat"
+    mitarbeiter |o--o{ tier_bild : "laedt hoch"
+    tier ||--o| tier_bild : "hat Foto"
+    tier ||--o{ tier_charakter : "hat"
+    tier ||--o{ tier_gesundheit : "hat"
+    tier ||--o{ vermittlung : "betrifft"
+
+    interessent {
+        int id PK
+        varchar pseudonym
+        varchar email UK
+        int bezirk_id FK
+        boolean aktiv
+        int max_suchzone_id FK
+        smallint max_entfernung_km "optional"
+        decimal wohnflaeche "optional"
+        boolean garten "optional"
+        int etage "optional"
+        boolean aufzug "optional"
+        boolean kinder "optional"
+        boolean hund_vorhanden "optional"
+        boolean katze_vorhanden "optional"
+        decimal zeit_stunden "optional"
+        decimal allein_stunden "optional"
+        int erfahrung "optional"
+        decimal budget "optional"
+        boolean medizin_bereit "optional"
+        int aktivitaet "optional"
+        int wohnform_id FK
+        boolean balkon "optional"
+        boolean balkon_gesichert "optional"
+        int haushaltsgroesse "optional"
+        boolean kleintiere_vorhanden "optional"
+        int arbeitsmodell_id FK
+        decimal wunschalter_min "optional"
+        decimal wunschalter_max "optional"
+        boolean training_bereit "optional"
+        boolean tierarzt_bereit "optional"
+        int max_pflegeaufwand_id FK
+    }
+    tier {
+        int id PK
+        int standort_id FK
+        int tierart_id FK
+        varchar name
+        date geburtsdatum "optional"
+        boolean geburt_geschaetzt
+        enum geschlecht "weiblich/maennlich/unbekannt"
+        decimal gewicht_kg "optional"
+        text beschreibung "optional"
+        enum status "verfuegbar/reserviert/vermittelt/nicht_vermittelbar/geloescht/verstorben"
+        int reserviert_fuer_bewerbung_id FK
+        int aktivitaet "optional"
+        decimal min_wohnflaeche "optional"
+        boolean garten_noetig "optional"
+        boolean treppen_vermeiden "optional"
+        boolean kinder_ok "optional"
+        boolean hund_ok "optional"
+        boolean katze_ok "optional"
+        decimal min_zeit "optional"
+        decimal max_allein "optional"
+        int min_erfahrung "optional"
+        decimal monatskosten "optional"
+        boolean medizin_noetig "optional"
+        int rasse_id FK
+        int groesse_id FK
+        int pflegeaufwand_id FK
+        boolean kleintiere_ok "optional"
+    }
+    tier_anlage_token {
+        varchar token PK
+        int tier_id FK
+        timestamp erstellt_am
+    }
+    tier_bild {
+        int id PK
+        int tier_id FK
+        varchar speicher_schluessel
+        varchar content_type
+        int groesse_bytes
+        boolean ist_ki_generiert
+        int hochgeladen_von FK
+        datetime hochgeladen_am
+    }
+```
+
 
 **`tier`**: ein Tier im Tierheim und was es von seinem neuen Zuhause braucht
 
@@ -366,6 +625,74 @@ angelegte `tier_id` zurück, statt ein zweites Tier zu erzeugen.
 
 ### 4.5 Gruppe D: Zuordnungen (n:m-Beziehungen)
 
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    beduerfnis ||--o{ interessent_beduerfnis : "betrifft"
+    interessent ||--o{ interessent_beduerfnis : "bestaetigt"
+    charakter ||--o{ interessent_charakter : "gewuenscht"
+    interessent ||--o{ interessent_charakter : "wuenscht"
+    tier_groesse ||--o{ interessent_groesse : "gewuenscht"
+    interessent ||--o{ interessent_groesse : "wuenscht"
+    interessent ||--o{ interessent_standort : "bevorzugt"
+    standort ||--o{ interessent_standort : "bevorzugt von"
+    interessent ||--o{ interessent_tierart : "wuenscht"
+    tierart ||--o{ interessent_tierart : "gewuenscht"
+    interessent ||--o{ interessent_tiererfahrung : "hat"
+    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit"
+    beduerfnis ||--o{ tier_beduerfnis : "betrifft"
+    tier ||--o{ tier_beduerfnis : "hat"
+    charakter ||--o{ tier_charakter : "beschreibt"
+    tier ||--o{ tier_charakter : "hat"
+    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
+    tier ||--o{ tier_gesundheit : "hat"
+
+    interessent_beduerfnis {
+        int interessent_id PK, FK
+        int beduerfnis_id PK, FK
+        boolean bestaetigt
+    }
+    interessent_charakter {
+        int interessent_id PK, FK
+        int charakter_id PK, FK
+    }
+    interessent_groesse {
+        int interessent_id PK, FK
+        int groesse_id PK, FK
+    }
+    interessent_standort {
+        int interessent_id PK, FK
+        int standort_id PK, FK
+    }
+    interessent_tierart {
+        int interessent_id PK, FK
+        int tierart_id PK, FK
+    }
+    interessent_tiererfahrung {
+        int interessent_id PK, FK
+        int tierart_id PK, FK
+        int erfahrungslevel
+    }
+    tier_beduerfnis {
+        int tier_id PK, FK
+        int beduerfnis_id PK, FK
+        varchar hinweis "optional"
+    }
+    tier_charakter {
+        int tier_id PK, FK
+        int charakter_id PK, FK
+    }
+    tier_gesundheit {
+        int tier_id PK, FK
+        int gesundheitsmerkmal_id PK, FK
+        boolean bestaetigt
+        date geprueft_am
+        varchar hinweis "optional"
+    }
+```
+
+
 Ein Tier kann mehrere Charakterzüge haben und ein Mensch mehrere Wünsche. Dafür gibt es
 Zuordnungstabellen, deren Primärschlüssel aus beiden IDs besteht.
 
@@ -386,6 +713,66 @@ Wird ein Tier oder Interessent gelöscht, verschwinden diese Einträge automatis
 
 ### 4.6 Gruppe E: Ablauf der Vermittlung
 
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    bewerbung |o--o{ benachrichtigung : "betrifft"
+    interessent ||--o{ benachrichtigung : "erhaelt"
+    interessent ||--o{ bewerbung : "stellt"
+    tier ||--o{ bewerbung : "erhaelt"
+    interessent ||--o{ merkliste : "merkt"
+    tier ||--o{ merkliste : "gemerkt"
+    bewerbung ||--o{ termin : "hat"
+    mitarbeiter ||--o{ termin : "fuehrt"
+    bewerbung |o--o{ tier : "reserviert fuer"
+    bewerbung ||--o| vermittlung : "fuehrt zu"
+    mitarbeiter ||--o{ vermittlung : "schliesst ab"
+    tier ||--o{ vermittlung : "betrifft"
+
+    benachrichtigung {
+        int id PK
+        int interessent_id FK
+        int bewerbung_id FK
+        timestamp erstellt_am
+        varchar nachricht
+        boolean gelesen
+    }
+    bewerbung {
+        int id PK
+        int interessent_id FK
+        int tier_id FK
+        enum status "offen/in_pruefung/abgelehnt/zurueckgezogen/angenommen"
+        timestamp erstellt_am
+        text notiz "optional"
+    }
+    merkliste {
+        int interessent_id PK, FK
+        int tier_id PK, FK
+        timestamp erstellt_am
+    }
+    termin {
+        int id PK
+        int bewerbung_id FK
+        int mitarbeiter_id FK
+        datetime zeitpunkt
+        enum art "gespraech/kennenlernen/nachkontrolle"
+        enum status "vorgeschlagen/bestaetigt/abgesagt/storniert"
+    }
+    vermittlung {
+        int id PK
+        int bewerbung_id FK
+        int tier_id FK
+        int mitarbeiter_id FK
+        datetime vermittelt_am
+        datetime beendet_am "optional"
+        enum beendigungsgrund "rueckgabe/verstorben/sonstiges; optional"
+        text notiz "optional"
+        int aktives_tier UK "berechnet"
+    }
+```
+
+
 | Tabelle | Bedeutung | Wichtige Spalten / Regeln |
 |---|---|---|
 | `merkliste` | Tier gemerkt | (interessent_id, tier_id), erstellt_am |
@@ -398,6 +785,33 @@ Diese Tabellen sind die Historie. Sie werden nie automatisch gelöscht und verhi
 Tiere oder Personen mit Vorgeschichte aus Versehen gelöscht werden.
 
 ### 4.7 Gruppe F: Einstellungen
+
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    matching_kategorie ||--o| matching_gewichtung : "gewichtet"
+
+    einstellung {
+        varchar schluessel PK
+        int wert
+        varchar beschreibung
+    }
+    matching_einstellung {
+        varchar schluessel PK
+        decimal wert
+        varchar beschreibung
+    }
+    matching_gewichtung {
+        varchar kriterium PK, FK
+        decimal gewicht
+    }
+    matching_kategorie {
+        varchar name PK
+        varchar beschreibung
+    }
+```
+
 
 **`matching_kategorie`**: welche Score-Kategorien es überhaupt gibt (11 Zeilen). Damit steht
 die Anzahl nirgends mehr als Zahl im Code.
@@ -432,6 +846,55 @@ größer 0). Im Moment steht dort `nachkontrolle_tage` (Standard 365): so viele 
 Vermittlung schlägt `sp_vermitteln` automatisch einen Nachkontrolltermin vor.
 
 ### 4.8 Gruppe G: Orte und Bezirkserkennung
+
+Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
+
+```mermaid
+erDiagram
+    ort ||--o{ bezirk : "gliedert"
+    bezirk ||--o{ bezirk_alias : "auch genannt"
+    bezirk |o--o{ interessent : "wohnt in"
+    suchzone |o--o{ interessent : "sucht bis Zone"
+    bundesland ||--o{ ort : "umfasst"
+    suchzone |o--o{ ort : "gruppiert"
+    bezirk |o--o{ standort : "liegt in"
+    ort ||--o{ standort : "Gemeinde von"
+
+    bezirk {
+        int id PK
+        int ort_id FK
+        varchar name
+        varchar schluessel "optional"
+        varchar suchname
+        decimal breitengrad "optional"
+        decimal laengengrad "optional"
+    }
+    bezirk_alias {
+        int id PK
+        int bezirk_id FK
+        varchar name
+        varchar suchname
+    }
+    bundesland {
+        int id PK
+        varchar name UK
+        char kuerzel UK
+    }
+    ort {
+        int id PK
+        int bundesland_id FK
+        varchar name
+        char ags UK
+        int suchzone_id FK
+        boolean aktiv
+    }
+    suchzone {
+        int id PK
+        varchar name UK
+        int reihenfolge UK
+    }
+```
+
 
 Ortsangaben speichern wir nicht als Freitext, sondern als Verweis auf einen Eintrag aus einer
 festen Liste (Dropdown). So landen keine Tippfehler oder unterschiedlichen Schreibweisen in
@@ -478,6 +941,90 @@ amtlichen Gemeindeverzeichnis) und `bezirk` eintragen und `aktiv = 1` setzen. Or
 Bezirke bekommen einen Bezirk mit dem Ortsnamen. Tabellen, Matching und Erkennung müssen
 dafür nicht geändert werden, das haben wir in einem Test mit Hamburg ausprobiert.
 
+### 4.9 Entwicklung des ER-Modells: erster Entwurf und aktueller Stand
+
+**Erster Entwurf.** Das ursprüngliche Modell bestand aus vier Tabellen: Tierheim, Tier, Interessent
+und Bewerbung. Es konnte vier Fragen prüfen (Kinder, Katzen, Treppen, Alleinbleibedauer) und
+behandelte `NULL` schon damals als „unbekannt“ und nicht als „nein“.
+
+```mermaid
+erDiagram
+    tierheim ||--o{ tier : "betreut"
+    tier ||--o{ bewerbung : "betrifft"
+    interessent ||--o{ bewerbung : "stellt"
+
+    tierheim {
+        int tierheim_id PK
+        varchar name
+        varchar ort
+    }
+    tier {
+        int tier_id PK
+        int tierheim_id FK
+        varchar name
+        varchar tierart "Hund/Katze"
+        date geburtsdatum "optional"
+        boolean geburtsdatum_geschaetzt
+        varchar status "verfuegbar/reserviert/vermittelt"
+        boolean kinder_vertraeglich "optional"
+        boolean katzen_vertraeglich "optional"
+        boolean braucht_treppenfrei "optional"
+        decimal max_allein_stunden "optional"
+        text medizinische_hinweise "optional"
+    }
+    interessent {
+        int interessent_id PK
+        varchar vorname
+        varchar nachname
+        boolean kinder_im_haushalt "optional"
+        boolean katzen_im_haushalt "optional"
+        boolean zugang_treppenfrei "optional"
+        decimal allein_stunden "optional"
+    }
+    bewerbung {
+        int bewerbung_id PK
+        int tier_id FK
+        int interessent_id FK
+        timestamp erstellt_am
+        varchar status "offen/in_pruefung/abgelehnt/zurueckgezogen/angenommen"
+    }
+```
+
+**Aktueller Stand.** Das heutige Modell ist das Diagramm aus Abschnitt 4.1 mit den Attributen aus
+den Gruppen 4.2 bis 4.8.
+
+| Merkmal | Erster Entwurf | Aktueller Stand |
+|---|---|---|
+| Tabellen | 4 | 40 |
+| Attribute | 27 | 213 |
+| Fremdschlüssel | 3 | 55 |
+| CHECK-Constraints | 5 | 77 |
+| UNIQUE-Constraints | 1 (Tier und Interessent je Bewerbung) | 30 |
+| Trigger | keine | 16 |
+| Tierart | Textfeld mit zwei erlaubten Werten (Hund, Katze) | Katalog mit 7 Tierarten, dazu 73 Rassen, Größen und Pflegeaufwand |
+| Standort | `tierheim` mit Ort als Freitext | Träger (`tierheim`), Standorte, Ort und Bezirk als Auswahllisten mit 101 Ortsteil-Schreibweisen, Koordinaten und Suchzonen |
+| Person | Vor- und Nachname | Pseudonym, kein Klarname |
+| Matching-Daten | 4 Merkmale je Seite (Kinder, Katzen, Treppen, Alleinzeit) | 27 Spalten am Tier, 31 am Interessenten, dazu Zuordnungstabellen für Wünsche, Charakter, Bedürfnisse und Erfahrung |
+| Gesundheit | ein Freitextfeld `medizinische_hinweise` | Katalog aus 9 Merkmalen, je Tier bestätigt oder nur vermutet, mit Kennzeichen „belastend“ |
+| Tierstatus | 3 Werte | 6 Werte, dazu die Reservierung auf eine bestimmte Bewerbung |
+| Ablauf | nur die Bewerbung | Merkliste, Bewerbung, Termin mit Status, Vermittlung mit Historie und Beendigungsgrund, Benachrichtigung |
+| Mitarbeitende und Rechte | nicht vorhanden | Mitarbeitende je Standort, Anmeldekonten, Standortberechtigung per Trigger |
+| Bilder | nicht vorhanden | `tier_bild` mit Verweis auf den Bildspeicher |
+| Einstellungen | nicht vorhanden | Gewichtung, Kategorien, Mindestscore, Nachkontrolle-Frist als Tabellen |
+| Matching | vier Wahr-Falsch-Prüfungen | 19 harte Kriterien und ein Score aus 11 gewichteten Kategorien |
+
+**Was gleich geblieben ist:**
+- Der Kern aus Tier, Interessent und Bewerbung mit genau einer Bewerbung je Paar.
+- Fehlende Angaben bleiben `NULL` und werden nicht geraten.
+- Die Bewerbung ist ein echter Vorgang, kein berechnetes Ergebnis. Das Matching wird immer aus den aktuellen Daten gerechnet.
+
+**Warum sich das Modell so verändert hat:**
+- **Kataloge statt Textfeldern:** Schreibvarianten wie „Neukölln“ und „Neukoelln“ wären sonst verschiedene Werte, und ein Matching über Tierart, Größe oder Bezirk wäre nicht verlässlich.
+- **Zuordnungstabellen statt Spalten:** Ein Mensch wünscht mehrere Tierarten, Größen und Charakterzüge. Das lässt sich nur mit n:m-Tabellen sauber speichern.
+- **Mehr Prozess:** Aus „Bewerbung“ wurde ein Ablauf aus Reservierung, Termin, Vermittlung, Rückgabe und Nachkontrolle. Das braucht Historie, Zustandsregeln und Trigger.
+- **Datenschutz:** Interessenten erscheinen nur mit Pseudonym.
+- **Nachvollziehbarkeit:** Weil jede Entscheidung eine Begründung haben soll, brauchte jedes Kriterium eigene Spalten statt eines Freitexts.
+
 ---
 
 ## 5. Der Vermittlungsprozess
@@ -486,17 +1033,20 @@ Der Zielablauf (Product-Owner-Entscheidung vom 2026-11-28) lautet: Bewerbung, Pr
 Terminvorschlag, Gespräch bzw. Kennenlernen, Entscheidung, Vermittlung, Nachkontrolle.
 
 ```mermaid
-flowchart LR
-    A[Tier wird erfasst<br/>Status: verfuegbar] --> B[Matching schlaegt<br/>passende Menschen vor]
-    B --> C[Interessent merkt<br/>sich das Tier]
-    C --> D[Bewerbung<br/>offen / in_pruefung]
-    D --> T[Termin: Gespraech oder Kennenlernen<br/>vorgeschlagen, dann bestaetigt]
-    T --> R[sp_reservieren<br/>Tier: reserviert fuer diese Bewerbung]
+flowchart TD
+    A[Tier erfasst<br/>Status: verfuegbar] --> B[Matching schlaegt passende Menschen vor<br/>View matching_vorschlaege]
+    B --> C[Interessent merkt sich das Tier<br/>Tabelle merkliste, optional]
+    C --> D[Bewerbung<br/>Status: offen]
+    B --> D
+    D -->|Interessent zieht zurueck| Z[Bewerbung: zurueckgezogen]
+    D -->|Mitarbeitende lehnen ab| AB[Bewerbung: abgelehnt]
+    D --> T[Termin Gespraech oder Kennenlernen<br/>vorgeschlagen, dann bestaetigt]
+    T --> R[sp_reservieren, optional<br/>Tier: reserviert fuer diese Bewerbung<br/>Bewerbung: in_pruefung]
     R --> F{sp_vermitteln}
     T --> F
+    F -->|Fehler, z. B. kein bestaetigter Termin| H[Alles wird zurueckgerollt]
     F -->|ok| G[Tier: vermittelt<br/>Bewerbung: angenommen<br/>andere Bewerbungen: abgelehnt]
-    F -->|Fehler| H[Alles wird zurueckgerollt]
-    G --> I[Termin Nachkontrolle<br/>automatisch vorgeschlagen]
+    G --> I[Termin Nachkontrolle<br/>automatisch vorgeschlagen<br/>Benachrichtigung an den Interessenten]
     I --> J{sp_vermittlung_beenden}
     J -->|rueckgabe| A
     J -->|verstorben| V[Tier: verstorben]
@@ -517,10 +1067,11 @@ stateDiagram-v2
     vermittelt --> verfuegbar : sp_vermittlung_beenden (rueckgabe)
     vermittelt --> verstorben : sp_vermittlung_beenden (verstorben)
     vermittelt --> nicht_vermittelbar : sp_vermittlung_beenden (sonstiges)
-    verfuegbar --> nicht_vermittelbar
     verfuegbar --> geloescht : sp_tier_loeschen (mit Historie)
     reserviert --> geloescht : sp_tier_loeschen (mit Historie)
 ```
+
+`sp_tier_loeschen` archiviert ein Tier mit Historie aus jedem Status, im Diagramm stehen nur die üblichen Fälle. Ein reserviertes Tier wird dabei zuerst freigegeben. Der Status `nicht_vermittelbar` entsteht nur durch `sp_vermittlung_beenden` mit dem Grund `sonstiges`.
 
 Die drei Endzustände bedeuten Verschiedenes: `nicht_vermittelbar` heißt „aus fachlichen Gründen
 gesperrt“, `verstorben` „nach einer Vermittlung verstorben“ und `geloescht` „administrativ
@@ -603,8 +1154,12 @@ flowchart TD
     P[Alle Tiere x alle Interessenten<br/>Demo: 116 x 20 = 2320 Paare] --> S1
     S1[Stufe 1: 19 harte Kriterien<br/>View matching_entscheidung] -->|ausgeschlossen| X[Score 0 %<br/>mit Begruendung]
     S1 -->|pruefung_offen| O[Kein Score<br/>fehlende Angaben werden genannt]
-    S1 -->|geeignet| S2[Stufe 2: 11 gewichtete Kategorien<br/>Views matching_kriterien + matching_score]
-    S2 --> S3{Stufe 3: Vorschlag?<br/>View matching_vorschlaege}
+    S1 -->|geeignet| S2[Stufe 2: 11 gewichtete Kategorien<br/>Views matching_kriterien und matching_score]
+    GW[(matching_gewichtung<br/>Summe genau 100)] --> S2
+    S2 --> GV{Gewichtung gueltig?}
+    GV -->|nein| NS[Kein Score, keine Vorschlaege]
+    GV -->|ja| S3{Stufe 3: Vorschlag?<br/>View matching_vorschlaege}
+    MS[(matching_einstellung<br/>mindestscore, Standard 50)] --> S3
     S3 -->|Score >= Mindestscore, Tier verfuegbar,<br/>Profil aktiv| V[Vorschlag]
     S3 -->|sonst| N[kein Vorschlag]
 ```
@@ -1136,40 +1691,32 @@ stehen (13.2 bis 13.17). Alle Zahlen stammen aus dem Code bzw. aus der laufenden
 
 | Nr. | Punkt | Kernaussage für die Folie | Fundstelle |
 |---|---|---|---|
-| 1 | Catchy Opening | Einstieg über die Frage „Warum kommt ein Tier zurück?“ | [13.2](#132-opening-motivation-und-use-cases) |
-| 2 | Projektvorstellung | Tierheim-Matching in MySQL, nachvollziehbar und mit Begründung | Abschnitt 1 und 2 |
-| 3 | Motivation | Fehlvermittlungen vermeiden | [13.2](#132-opening-motivation-und-use-cases) |
-| 4 | Use Cases | vier Rollen, vier Ziele | [13.2](#132-opening-motivation-und-use-cases) |
-| 5 | Weg zum Ziel | von der ersten Matching-Abfrage zur Plattform in gut zehn Tagen | [13.3](#133-weg-zum-ziel) |
-| 6 | Blueprints | Pläne und Entwürfe vor der Umsetzung | [13.4](#134-blueprints-und-gesamtkomplexität) |
-| 7 | Gesamtkomplexität | 40 Tabellen, 16 Trigger, 531 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
-| 8 | ER-Modell | 39 Tabellen in 7 Gruppen | Abschnitt 4.1 |
-| 9 | Sequenzdiagramm | vom Profil bis zur Nachkontrolle | [13.5](#135-sequenzdiagramm) |
-| 10 | SQL | was SQL hier leistet, über reines Abfragen hinaus | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
-| 11 | Code-Beispiele | View, Formel, Trigger, generierte Spalte, Python-Anbindung | [13.9](#139-code-beispiele) |
-| 12 | Architektur | dünne Oberfläche, alle Regeln in SQL | [13.6](#136-architektur) |
-| 13 | Hosting/Server | lokal heute, Azure als geprüfte Empfehlung | [13.7](#137-hostingserver) |
-| 14 | technische Umsetzung | Stack, Installation, Konventionen | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
-| 15 | Datenbankintegration | Pool, Prozeduraufrufe, Fehlerübersetzung | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
-| 16 | Matching-Algorithmus | drei Stufen: Türsteher, Benotung, Empfehlung | Abschnitt 6 und 7 |
-| 17 | Matching-Gewichtungen | 11 Kategorien, Summe 100, per Tabelle änderbar | [13.10](#1310-matching-gewichtungen) |
-| 18 | Beispielabfrage | Abfragen mit echten Ergebnissen | [13.11](#1311-beispielabfragen) |
-| 19 | Matching-Algorithmus bei Testfällen | Verhalten an Demo- und Extremfällen | [13.12](#1312-matching-verhalten-bei-testfällen) |
-| 20 | Testfälle allgemein | 531 Tests, acht Phasen der Testkampagne | [13.13](#1313-testfälle-allgemein) |
-| 21 | Probleme | was schiefging und wie es gelöst wurde | [13.14](#1314-probleme) |
-| 22 | Nice-to-haves | was bewusst offen blieb | [13.15](#1315-nice-to-haves) |
-| 23 | Lessons Learned | was wir mitnehmen | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
-| 24 | kritische Reflexion | Grenzen, die man ehrlich benennen sollte | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
-| 25 | Live-Demo | Ablauf mit echten Konten und Erwartungswerten | [13.17](#1317-live-demo) |
+| 1 | Projektvorstellung | Tierheim-Matching in MySQL, nachvollziehbar und mit Begründung | Abschnitt 1 und 2 |
+| 2 | Motivation | Fehlvermittlungen vermeiden | [13.2](#132-motivation-und-use-cases) |
+| 3 | Use Cases | vier Rollen, vier Ziele | [13.2](#132-motivation-und-use-cases) |
+| 4 | Weg zum Ziel | von der ersten Matching-Abfrage zur Plattform in gut zehn Tagen | [13.3](#133-weg-zum-ziel) |
+| 5 | Blueprints | Pläne und Entwürfe vor der Umsetzung | [13.4](#134-blueprints-und-gesamtkomplexität) |
+| 6 | Gesamtkomplexität | 40 Tabellen, 16 Trigger, 531 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
+| 7 | ER-Modell | 40 Tabellen in 7 Gruppen, alle Attribute je Gruppe, Vergleich mit dem ersten Entwurf | Abschnitt 4.1 bis 4.9 |
+| 8 | Sequenzdiagramm | vom Profil bis zur Nachkontrolle | [13.5](#135-sequenzdiagramm) |
+| 9 | SQL | was SQL hier leistet, über reines Abfragen hinaus | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
+| 10 | Code-Beispiele | View, Formel, Trigger, generierte Spalte, Python-Anbindung | [13.9](#139-code-beispiele) |
+| 11 | Architektur | dünne Oberfläche, alle Regeln in SQL | [13.6](#136-architektur) |
+| 12 | Hosting/Server | lokal heute, Azure als geprüfte Empfehlung | [13.7](#137-hostingserver) |
+| 13 | technische Umsetzung | Stack, Installation, Konventionen | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
+| 14 | Datenbankintegration | Pool, Prozeduraufrufe, Fehlerübersetzung | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
+| 15 | Matching-Algorithmus | drei Stufen: Türsteher, Benotung, Empfehlung | Abschnitt 6 und 7 |
+| 16 | Matching-Gewichtungen | 11 Kategorien, Summe 100, per Tabelle änderbar | [13.10](#1310-matching-gewichtungen) |
+| 17 | Beispielabfrage | Abfragen mit echten Ergebnissen | [13.11](#1311-beispielabfragen) |
+| 18 | Matching-Algorithmus bei Testfällen | Verhalten an Demo- und Extremfällen | [13.12](#1312-matching-verhalten-bei-testfällen) |
+| 19 | Testfälle allgemein | 531 Tests, acht Phasen der Testkampagne | [13.13](#1313-testfälle-allgemein) |
+| 20 | Probleme | was schiefging und wie es gelöst wurde | [13.14](#1314-probleme) |
+| 21 | Nice-to-haves | was bewusst offen blieb | [13.15](#1315-nice-to-haves) |
+| 22 | Lessons Learned | was wir mitnehmen | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
+| 23 | kritische Reflexion | Grenzen, die man ehrlich benennen sollte | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
+| 24 | Live-Demo | Ablauf mit echten Konten und Erwartungswerten | [13.17](#1317-live-demo) |
 
-### 13.2 Opening, Motivation und Use Cases
-
-**Opening (Vorschlag):** Eine Familie nimmt einen Hund auf und gibt ihn nach einigen Wochen
-zurück, weil die Wohnung zu klein war oder zu wenig Zeit blieb. Daraus die Frage an das
-Publikum: *Wie hätte man das vorher wissen können?* Überleitung: „Wie eine Dating-Seite, nur
-dass das Match ein Tier ist“ (so beschreibt es auch die Oberfläche). Als stärkster Moment
-eignet sich ein Live-Ergebnis: Profil 17 passt zu Bello mit **83,0 %**, Profil 19 wird für
-denselben Hund ausgeschlossen, und die Datenbank nennt die zwei Gründe im Klartext.
+### 13.2 Motivation und Use Cases
 
 **Motivation:** Viele Tiere kommen zurück ins Tierheim, weil die Vermittlung nicht gepasst hat
 (zu wenig Zeit, falsche Wohnung, Ärger mit anderen Tieren im Haushalt, siehe Abschnitt 1).
@@ -1202,6 +1749,8 @@ Das Projekt entstand in Etappen (73 Commits bis zum 2026-11-29):
 | 28.11. | Termine mit Status, Nachkontrolle, Benachrichtigungen, Tierstatus `verstorben`, Reptilien und Fische |
 | 29.11. | neue Oberfläche, Architektur- und Hosting-Review, Tierfotos und Bildverwaltung, Extrem- und Lasttestkampagne |
 | 30.11. | Dokumentation vereinheitlicht |
+
+Wie stark sich dabei das Datenmodell verändert hat, zeigt der Vergleich in [Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand).
 
 Die Arbeit lief in zehn Phasen (Bestandsaufnahme, risikoarme Verbesserungen, Abschlussprüfung,
 zwei Runden Meeting-Feedback, Erweiterungen, Redesign, Review, Bildverwaltung, Testkampagne),
@@ -1274,7 +1823,7 @@ flowchart TD
     Q --> V
     Q --> P
     subgraph MySQL["MySQL 8.4, Datenbank paws_match"]
-        V["Views: Entscheidung, Kriterien, Score, Vorschläge"]
+        V["Views: Entscheidung, Kriterien, Score, Vorschläge, Bezirksauswahl"]
         P["Prozeduren: Vorschläge, Reservieren, Vermitteln, Termine, Löschen, Fotos"]
         T["Trigger, CHECK und Fremdschlüssel: Schutzregeln"]
         D[("40 Tabellen")]
@@ -1528,8 +2077,6 @@ GROUP BY tierart ORDER BY vorschlaege DESC;
 | Meerschweinchen | 49 | 85,9 |
 | Kaninchen | 47 | 86,4 |
 
-Reptilien und Fische tauchen nicht auf, weil kein Demo-Interessent sie wünscht (siehe 13.16).
-
 **Warum wird ein Paar ausgeschlossen?**
 
 ```sql
@@ -1684,8 +2231,6 @@ Bewusst nicht umgesetzt (Details: `team/roadmap.md` und Abschnitt 12):
   Vermittlung. Das Matching wurde nicht an echten Vermittlungsergebnissen überprüft.
 - **Gewichte und Basis 0,5 sind Setzungen.** Sie sind nachvollziehbar und änderbar, aber nicht
   empirisch kalibriert.
-- **Demo-Lücke:** Reptilien und Fische (16 Tiere) erscheinen nie als Vorschlag, weil kein
-  Demo-Interessent sie wünscht.
 - **Skalierung:** Für den Live-Betrieb mit wachsendem Bestand ist die jetzige View-Struktur zu
   langsam, das ist gemessen und nicht behoben.
 - **Datenqualität der Organisationen:** alle 33 Standorte sind `zu_pruefen`, viele Koordinaten
