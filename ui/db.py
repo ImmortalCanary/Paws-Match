@@ -195,6 +195,10 @@ _CONSTRAINT_TEXTE = {
     "ck_tier_gewicht": "Das Gewicht muss größer als 0 sein.",
 }
 
+_FREMDSCHLUESSEL_TEXTE = {
+    "fk_tier_rasse": "Die gewählte Rasse passt nicht zur Tierart.",
+}
+
 _SPALTEN_TEXTE = {
     "interessent.email": "Diese E-Mail-Adresse ist schon vergeben.",
     "mitarbeiter.email": "Diese E-Mail-Adresse ist schon vergeben.",
@@ -242,6 +246,11 @@ def verstaendlicher_fehler(fehler: Exception) -> str:
                 return satz
         return "Dieser Eintrag ist schon vorhanden."
     if nummer in (1451, 1452):  # Fremdschluessel
+        for name, satz in _FREMDSCHLUESSEL_TEXTE.items():
+            # Mit Backticks suchen (so liefert MySQL den Constraint-Namen), sonst wuerde
+            # "fk_tier_rasse" auch in "fk_tier_rasse_tierart" (anderer FK) anschlagen.
+            if f"`{name}`" in text:
+                return satz
         return (
             "Dieser Eintrag hängt mit anderen Daten zusammen und kann so nicht gespeichert "
             "oder gelöscht werden."
