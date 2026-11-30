@@ -9,8 +9,10 @@ braucht: Idee, Tabellen, Algorithmus, Abläufe, Demodaten, Tests und Ergebnisse.
 auch die Grundlage für unsere Präsentation (Gliederung in
 [Abschnitt 13](#13-gliederung-für-die-präsentation)).
 
-- Kurzanleitung zum Installieren: [paws_and_match/README.md](paws_and_match/README.md)
+- Installation (Reihenfolge der SQL-Skripte): [Abschnitt 3](#3-aufbau-des-repositories-und-installation)
+- Oberfläche (Aufbau, Start, Tests): [ui/README.md](ui/README.md)
 - Konventionen und Änderungsprotokoll: [context/ENTWICKLUNG.md](context/ENTWICKLUNG.md)
+- Testbericht der Extrem- und Lasttests: [docs/testbericht-extremfaelle.md](docs/testbericht-extremfaelle.md)
 
 ---
 
@@ -58,56 +60,67 @@ nachvollziehbaren Matching können die Mitarbeitenden gezielt die richtigen Leut
 
 | Kennzahl | Wert |
 |---|---|
-| Tabellen | 36 |
+| Tabellen | 40 (39 im Kerninstall + `benutzerkonto` aus dem UI-Setup) |
 | Views (Sichten) | 7 |
-| Gespeicherte Prozeduren | 8 |
+| Gespeicherte Prozeduren | 13 (11 Fachprozeduren + 2 Testhilfen) |
 | Gespeicherte Funktionen | 5 |
-| Trigger | 10 |
+| Trigger | 16 |
 | Harte Kriterien | 19 |
 | Gewichtete Score-Kategorien | 11 |
 | Orte | Berlin + 30 vorbereitete Brandenburger Gemeinden, 42 Bezirke/Gemeindemittelpunkte und 96 Berliner Ortsteile |
 | Organisations-Stammdaten | 39 recherchierte Organisationen und 33 Standorte in Berlin und Brandenburg |
-| Tiere / Interessenten / Organisationen / Standorte | 100 / 20 / 39 / 33 |
-| Demo: geprüfte Tier-Mensch-Paare | 2.000 (100 × 20, `matching_score`) |
-| Demo: Vorschläge | 286 (`matching_vorschlaege`, verifiziert 2026-11-26 nach P5.2-Demodatenerweiterung) |
-| Automatische Tests | 62 Orts- + 56 Matching- + 114 Prozedur- + 162 Extrem-/Randfall-Tests (SQL, alle bestanden) + 137 pytest-Tests (alle bestanden), verifiziert 2026-11-29 |
-| Ziel-/Testsystem | MySQL Community Server 8.4.13; Vollinstallation zweimal hintereinander (Idempotenz) am 2026-11-26 fehlerfrei verifiziert |
+| Tiere / Interessenten / Organisationen / Standorte | 116 / 20 / 39 / 33 |
+| Rassenkatalog / Tierfotos | 73 Rassen / 58 von 116 Tieren mit Foto (KI-generierte Demobilder, Tabelle `tier_bild`) |
+| Demo: geprüfte Tier-Mensch-Paare | 2.320 (116 × 20, `matching_entscheidung`): 286 geeignet, 72 Prüfung offen, 1.962 ausgeschlossen |
+| Demo: Vorschläge | 286 (`matching_vorschlaege`, an der laufenden Datenbank gemessen am 2026-11-30) |
+| Automatische Tests | 62 Orts- + 56 Matching- + 114 Prozedur- + 162 Extrem-/Randfall-Tests (SQL, zusammen 394) + 137 pytest-Tests = 531, alle bestanden (Testbericht, Stand 2026-11-29) |
+| Ziel-/Testsystem | MySQL Community Server 8.4.13; Vollinstallation zweimal hintereinander (Idempotenz) zuletzt am 2026-11-29 fehlerfrei verifiziert |
 
 ---
 
 ## 3. Aufbau des Repositories und Installation
 
 ```
-README.md                    <- diese Datei
-context/ENTWICKLUNG.md            <- Konventionen und Änderungsprotokoll
+README.md                    <- diese Datei (einzige Gesamtdokumentation, inkl. Installationsreihenfolge)
+CLAUDE.md                    <- Arbeitsanweisungen für die Agentenorchestrierung
+context/                     <- ENTWICKLUNG.md (Konventionen, Änderungsprotokoll), Testfälle.md
+docs/                        <- Testbericht, Lasttest-Rohdaten, Architektur-Review, Plan Bildverwaltung
+team/                        <- Roadmap, Task-Board, Entscheidungsprotokoll, Architekturüberblick
+scripts/bilder_seed.py       <- stellt die Demo-Tierfotos für die lokale Oberfläche bereit
+assets/images/animals/       <- versionierte Demo-Tierfotos (KI-generiert), nach Tierart sortiert
+ui/                          <- Streamlit-Oberfläche (eigene README, Tests unter ui/tests)
 paws_and_match/
-  README.md                  <- Installationsreihenfolge (Kurzfassung)
   01_grundlage/              <- Datenbank, Orte, Basistabellen mit Triggern, Stammdaten
   02_profil_ergaenzungen/    <- erweiterte Tier- und Interessentenprofile
   03_demo_daten/             <- ausgedachte Beispieldaten
   04_matching/               <- Matching: Entscheidung, Score, Vorschläge
-  05_prozeduren/             <- Vorschläge, Reservierung, Vermittlung, Löschen
+  05_prozeduren/             <- Vorschläge, Reservierung, Vermittlung, Termine, Löschen, Tierfotos
   06_ausgabe/                <- Beispielausgabe für einen Interessenten
-  07_tests/                  <- automatische Tests
+  07_tests/                  <- automatische Tests und Testdaten-Infrastruktur
+  08_oberflaeche/            <- optional: Anmeldekonten für die Oberfläche
 ```
 
-**Datenbankinstallation:** Die 27 SQL-Dateien in der Reihenfolge aus
-[paws_and_match/README.md](paws_and_match/README.md) in einer Sitzung ausführen
-(MySQL Workbench oder `mysql`-Konsole, Zeichensatz UTF-8). Man braucht MySQL 8.0.16 oder neuer.
-Für die drei UI-Rollen Interessent, Mitarbeitende und Administration folgt anschließend das separate Benutzerkonten-Skript; Details stehen in Abschnitt 16.
+**Datenbankinstallation:** Die 27 SQL-Dateien aus der Tabelle unten in genau dieser Reihenfolge
+in **einer** Sitzung ausführen (MySQL Workbench oder `mysql`-Konsole, Zeichensatz UTF-8).
+Man braucht MySQL 8.0.16 oder neuer (wegen CHECK-Constraints, CTEs und `JSON_TABLE`); Zielversion
+und Testsystem ist MySQL 8.4.13. Für die drei UI-Rollen Interessent, Mitarbeitende und
+Administration folgt anschließend als Schritt 28 das Benutzerkonten-Skript (siehe unten und
+Abschnitt 16).
 
-**Achtung:** Schritt 1 löscht eine vorhandene Datenbank `paws_match` und legt sie neu an.
-Dadurch kann man die Installation beliebig oft wiederholen.
+**Achtung:** Schritt 1 löscht eine vorhandene Datenbank `paws_match` komplett und legt sie neu
+an. Dadurch kann man die Installation beliebig oft wiederholen, alte Daten sind danach aber
+weg. Views werden mit `CREATE OR REPLACE` angelegt, Prozeduren vorher mit `DROP ... IF EXISTS`
+entfernt.
 
 | Schritt | Datei | Was passiert |
 |---|---|---|
 | 1 | `01_grundlage/01_datenbank_anlegen.sql` | Datenbank neu anlegen (UTF-8) |
 | 2 | `01_grundlage/02_orte_anlegen.sql` | Bundesländer, Berlin, Bezirke, Ortsteile, Bezirkserkennung |
-| 3 | `01_grundlage/03_tabellen_anlegen.sql` | 18 Basistabellen und 6 Trigger |
+| 3 | `01_grundlage/03_tabellen_anlegen.sql` | 21 Basistabellen (u. a. Bewerbung, Termin, Vermittlung, `benachrichtigung`, `tier_bild`) und 12 Trigger |
 | 4 | `01_grundlage/04_stammdaten_anlegen.sql` | Tierarten, Charaktereigenschaften, Bedürfnisse |
-| 5 | `02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql` | Rasse, Größe, Pflegeaufwand, Gesundheit, Kleintierverträglichkeit |
+| 5 | `02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql` | Rassenkatalog (73 Rassen), Größe, Pflegeaufwand, Gesundheit, Kleintierverträglichkeit |
 | 6 | `02_profil_ergaenzungen/02_interessentenprofile_ergaenzen.sql` | Wohnform, Balkon, Arbeitsmodell, Wünsche, Erfahrung |
-| 7 | `03_demo_daten/01_demo_profile.sql` | 100 Tiere (20 je Tierart), 20 Interessenten, Bewerbungen, Termine |
+| 7 | `03_demo_daten/01_demo_profile.sql` | Organisationen und Standorte, 116 Tiere (je 20 Hunde/Katzen/Kaninchen/Meerschweinchen/Vögel, je 8 Reptilien/Fische), 20 Interessenten, Bewerbungen, Termine, Zuordnung der Tierfotos |
 | 8 | `04_matching/01_matching_entscheidung.sql` | View für die harten Kriterien |
 | 9 | `04_matching/02_matching_score.sql` | Kategorien, Gewichtung und Views für Kriterien und Score |
 | 10 | `04_matching/03_matching_vorschlaege.sql` | Einstellungen (Mindestscore) und View mit allen Vorschlägen |
@@ -115,8 +128,8 @@ Dadurch kann man die Installation beliebig oft wiederholen.
 | 12 | `05_prozeduren/02_vorschlaege_fuer_tier.sql` | passende Interessenten für ein Tier |
 | 13 | `05_prozeduren/03_reservieren.sql` | Tier für eine Bewerbung reservieren |
 | 14 | `05_prozeduren/04_reservierung_aufheben.sql` | Reservierung wieder aufheben |
-| 15 | `05_prozeduren/05_vermitteln.sql` | Vermittlung abschließen |
-| 16 | `05_prozeduren/06_vermittlung_beenden.sql` | Vermittlung beenden (Rückgabe) |
+| 15 | `05_prozeduren/05_vermitteln.sql` | Vermittlung abschließen (braucht bestätigten Gesprächs-/Kennenlerntermin, legt die Nachkontrolle an) |
+| 16 | `05_prozeduren/06_vermittlung_beenden.sql` | Vermittlung beenden (Rückgabe, verstorben, sonstiges) |
 | 17 | `05_prozeduren/07_interessent_loeschen.sql` | Löschen oder Anonymisieren |
 | 18 | `05_prozeduren/08_tier_loeschen.sql` | Tier hart löschen (ohne Historie) oder archivieren (mit Historie) |
 | 19 | `05_prozeduren/09_termin_status_setzen.sql` | Terminstatus setzen (vorgeschlagen/bestätigt/abgesagt/storniert) |
@@ -127,7 +140,13 @@ Dadurch kann man die Installation beliebig oft wiederholen.
 | 24 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
 | 25 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
 | 26 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
-| 27 | `07_tests/04_extrem_tests.sql` | 162 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score) |
+| 27 | `07_tests/04_extrem_tests.sql` | 162 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score, Robustheit) |
+| 28 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten und 1 Adminkonto |
+
+Schritt 28 läuft bewusst **nach** den Tests, die Schritte 1 bis 27 bleiben davon unberührt. Da
+Schritt 1 die Datenbank löscht, muss Schritt 28 nach jeder Neuinstallation erneut ausgeführt
+werden. Die Testskripte (23 bis 27) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
+(`ALLE ... TESTS BESTANDEN`); Details in [Abschnitt 11](#11-tests).
 
 ---
 
@@ -184,19 +203,28 @@ erDiagram
     bewerbung ||--o| vermittlung : fuehrt_zu
     tier ||--o{ vermittlung : ""
     mitarbeiter ||--o{ vermittlung : schliesst_ab
+
+    tier ||--o| tier_bild : "hat Foto"
+    mitarbeiter |o--o{ tier_bild : "laedt hoch"
+    interessent ||--o{ benachrichtigung : erhaelt
+    bewerbung |o--o{ benachrichtigung : betrifft
+    bewerbung |o--o| tier : "reserviert fuer"
+    mitarbeiter |o--o| benutzerkonto : "Login von"
 ```
 
-Die 36 Tabellen haben wir in sieben Gruppen eingeteilt:
+Die 39 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 40. Tabelle
+`benutzerkonto` aus dem optionalen UI-Setup (Schritt 28, siehe Abschnitt 16).
 
 | Gruppe | Tabellen | Anzahl |
 |---|---|---|
 | A. Organisation | `tierheim`, `standort`, `mitarbeiter` | 3 |
 | B. Kataloge (Auswahllisten) | `tierart`, `charakter`, `beduerfnis`, `tier_rasse`, `tier_groesse`, `pflegeaufwand`, `gesundheitsmerkmal`, `wohnform`, `arbeitsmodell` | 9 |
-| C. Profile | `tier`, `interessent`, `tier_anlage_token` | 3 |
+| C. Profile | `tier`, `tier_bild`, `interessent`, `tier_anlage_token` | 4 |
 | D. Zuordnungen (n:m) | `tier_charakter`, `tier_beduerfnis`, `tier_gesundheit`, `interessent_tierart`, `interessent_charakter`, `interessent_beduerfnis`, `interessent_groesse`, `interessent_standort`, `interessent_tiererfahrung` | 9 |
-| E. Ablauf der Vermittlung | `merkliste`, `bewerbung`, `termin`, `vermittlung` | 4 |
-| F. Einstellungen | `matching_kategorie`, `matching_gewichtung`, `matching_einstellung` | 3 |
+| E. Ablauf der Vermittlung | `merkliste`, `bewerbung`, `termin`, `vermittlung`, `benachrichtigung` | 5 |
+| F. Einstellungen | `matching_kategorie`, `matching_gewichtung`, `matching_einstellung`, `einstellung` | 4 |
 | G. Orte | `bundesland`, `suchzone`, `ort`, `bezirk`, `bezirk_alias` | 5 |
+| (UI-Setup) | `benutzerkonto` | 1 |
 
 Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
 `BOOLEAN` heißt 1 = ja, 0 = nein, `NULL` = unbekannt.
@@ -243,10 +271,10 @@ Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
 | `tierart` | id, name | Hund, Katze, Kaninchen, Meerschweinchen, Vogel, Reptil, Fisch |
 | `charakter` | id, name | ruhig, verspielt, schüchtern, kontaktfreudig, eigenständig, aktiv, sozial |
 | `beduerfnis` | id, name | 1 tägliche Medikamentengabe, 2 gesicherter Balkon, 3 Vergesellschaftung, 4 Training, 5 Spezialfutter, 6 täglicher Auslauf, 7 ruhiger Haushalt, 8 regelmäßige Pflege |
-| `tier_rasse` | id, tierart_id, name | Rassen je Tierart (Rasse passt immer zur Tierart des Tieres) |
+| `tier_rasse` | id, tierart_id, name | 73 Rassen je Tierart, auch für Reptilien und Fische (Rasse passt immer zur Tierart des Tieres) |
 | `tier_groesse` | id, name, rang | klein (1), mittel (2), groß (3) |
 | `pflegeaufwand` | id, name, rang | niedrig (1), mittel (2), hoch (3) |
-| `gesundheitsmerkmal` | id, name, beschreibung, belastend | chronische Erkrankung, Allergie, Gelenkprobleme, Medikamentengabe, Behinderung (alle `belastend = 1`), geimpft, kastriert (`belastend = 0`) |
+| `gesundheitsmerkmal` | id, name, beschreibung, belastend, gilt_fuer_tierart_id | chronische Erkrankung, Allergie, Gelenkprobleme, Medikamentengabe, Behinderung (alle `belastend = 1`), geimpft, kastriert (`belastend = 0`); dazu zwei tierartspezifische Merkmale (Häutungsprobleme nur für Reptilien, Wasserqualität-Empfindlichkeit nur für Fische, beide `belastend = 1`). `gilt_fuer_tierart_id` steuert nur, welche Merkmale die Oberfläche je Tierart anbietet (NULL = für alle), ändert aber nichts am Matching. |
 | `wohnform` | id, name | Wohnung, Haus, Reihenhaus, WG, sonstige |
 | `arbeitsmodell` | id, name, anwesenheit | vor Ort (0,25), zu Hause (1,0), hybrid (0,75), wechselnde Zeiten (0,5), keine Erwerbstätigkeit (1,0) |
 
@@ -265,12 +293,12 @@ zu Hause ist. Beides geht in den Score ein.
 | id | INT, PK | Nummer |
 | standort_id | FK → standort | Wo das Tier lebt |
 | tierart_id | FK → tierart | Hund, Katze, … |
-| rasse_id | FK → tier_rasse (optional) | Rasse |
+| rasse_id | FK → tier_rasse, Pflicht | Rasse (Pflichtangabe, passt per zusammengesetztem FK zur Tierart) |
 | name | VARCHAR | Name |
 | geburtsdatum, geburt_geschaetzt | DATE, BOOLEAN | Alter (ggf. geschätzt) |
 | geschlecht | ENUM | weiblich / männlich / unbekannt |
 | gewicht_kg, beschreibung | | Beschreibende Angaben |
-| status | ENUM | verfuegbar, reserviert, vermittelt, nicht_vermittelbar |
+| status | ENUM | verfuegbar, reserviert, vermittelt, nicht_vermittelbar (vor der Vermittlung gesperrt), geloescht (archiviert, Historie bleibt), verstorben (nach einer Vermittlung verstorben). Nur `verfuegbar` erscheint in Matching und Galerie. |
 | reserviert_fuer_bewerbung_id | FK → bewerbung | bei `reserviert` Pflicht: für welche Bewerbung (sonst NULL, per CHECK) |
 | aktivitaet | 1–5 | Energielevel (1 = ruhig, 5 = sehr aktiv) |
 | groesse_id | FK → tier_groesse | klein / mittel / groß |
@@ -291,10 +319,23 @@ zu Hause ist. Beides geht in den Score ein.
 |---|---|---|
 | id | INT, PK | Nummer |
 | tier_id | FK → tier, UQ | Tier, dem das Foto gehört (höchstens eine Zeile je Tier) |
-| speicher_schluessel | VARCHAR | Pfad/Schlüssel im aktiven Bildspeicher (lokal oder Azure Blob Storage) |
+| speicher_schluessel | VARCHAR | Pfad/Schlüssel im aktiven Bildspeicher (lokal oder Azure Blob Storage), Format `<tierart-ordner>/<name>.<endung>`. Mehrere Tiere derselben Rasse dürfen dieselbe Datei verwenden, deshalb ist die Spalte nicht eindeutig. |
 | content_type, groesse_bytes | VARCHAR, INT | Metadaten der Bilddatei |
-| ist_ki_generiert | BOOLEAN | kennzeichnet KI-generierte Demobilder |
+| ist_ki_generiert | BOOLEAN | kennzeichnet KI-generierte Demobilder (die Oberfläche zeigt dann ein Badge „KI-generiertes Bild“) |
 | hochgeladen_von, hochgeladen_am | FK → mitarbeiter (optional), DATETIME | wer/wann hochgeladen (NULL bei Demo-Seed) |
+
+Die Tabelle enthält nur Verweise und Metadaten, keine Bilddaten. Die Dateien selbst liegen im
+Bildspeicher (lokal unter `ui/static/tierfotos/`, optional Azure Blob Storage). Die Demobilder
+stammen aus `assets/images/animals/` und werden mit `scripts/bilder_seed.py` bereitgestellt
+(Details in [ui/README.md](ui/README.md)). Seit der Bildverwaltung gibt es die Spalte
+`tier.foto_url` nicht mehr. Von 116 Demotieren haben 58 ein Foto. Ändern dürfen die Fotos nur
+Mitarbeitende des Standorts (bzw. Administration): Die Trigger
+`trg_tier_bild_standort_pruefen_insert/_update/_delete` prüfen das serverseitig, die Prozeduren
+`sp_tier_foto_setzen` und `sp_tier_foto_loeschen` sind dafür die vorgesehenen Wege.
+
+**`tier_anlage_token`**: Hilfstabelle gegen doppeltes Anlegen. Legt die Oberfläche ein Tier per
+Token an, liefert ein zweiter Aufruf mit demselben Token (Doppelklick, Neuladen) die schon
+angelegte `tier_id` zurück, statt ein zweites Tier zu erzeugen.
 
 **`interessent`**: ein Mensch, der ein Tier aufnehmen möchte, und seine Lebenssituation
 
@@ -305,6 +346,8 @@ zu Hause ist. Beides geht in den Score ein.
 | email | VARCHAR, UQ | Kontakt |
 | bezirk_id | FK → bezirk | Wohnbezirk aus der Auswahlliste (Nähe); Pflicht bei aktiven Profilen |
 | aktiv | BOOLEAN | Profil sichtbar/aktiv |
+| max_suchzone_id | FK → suchzone (optional) | größte Suchzone, aus der Tiere in Frage kommen (harter Filter) |
+| max_entfernung_km | SMALLINT (optional) | Umkreis in km, nur 5 bis 250 in 5er-Schritten (harter Filter) |
 | wohnflaeche | m² | Wohnungsgröße |
 | wohnform_id | FK → wohnform | Wohnung, Haus, … |
 | garten, balkon, balkon_gesichert | BOOLEAN | Außenbereiche (gesicherter Balkon nur mit Balkon, per CHECK) |
@@ -347,7 +390,8 @@ Wird ein Tier oder Interessent gelöscht, verschwinden diese Einträge automatis
 |---|---|---|
 | `merkliste` | Tier gemerkt | (interessent_id, tier_id), erstellt_am |
 | `bewerbung` | Bewerbung auf ein Tier | status: offen, in_pruefung, abgelehnt, zurueckgezogen, angenommen; pro Paar nur eine Bewerbung (UQ) |
-| `termin` | Gespräch, Kennenlernen, Nachkontrolle | bewerbung_id, mitarbeiter_id, zeitpunkt, art |
+| `termin` | Gespräch, Kennenlernen, Nachkontrolle | bewerbung_id, mitarbeiter_id, zeitpunkt, art; `status`: vorgeschlagen (Standard), bestaetigt, abgesagt, storniert. Der Trigger `trg_termin_pruefen` verlangt, dass der Mitarbeiter am Standort des Tieres arbeitet. |
+| `benachrichtigung` | Ereignislog für Interessenten (Termin, Bewerbungsstatus, Reservierung, Vermittlung, Rückgabe/Tod) | interessent_id, bewerbung_id (optional), erstellt_am, nachricht, gelesen. Nur Anzeige: die Oberfläche liest daraus und setzt höchstens `gelesen`. Löscht man einen Interessenten, verschwinden seine Meldungen (Cascade). |
 | `vermittlung` | abgeschlossene Vermittlung | bewerbung_id (UQ), tier_id, mitarbeiter_id, vermittelt_am, beendet_am, beendigungsgrund (rueckgabe / verstorben / sonstiges, nur zusammen mit beendet_am); die berechnete Spalte `aktives_tier` sorgt dafür, dass ein Tier nur eine aktive Vermittlung haben kann. Nach dem Beenden wird `aktives_tier` NULL, dasselbe Tier kann also erneut vermittelt werden |
 
 Diese Tabellen sind die Historie. Sie werden nie automatisch gelöscht und verhindern, dass
@@ -383,6 +427,10 @@ vorgeschlagen wird.
 Gewichte und Mindestscore kann man in den Tabellen ändern, ohne an der SQL-Logik etwas
 anzufassen.
 
+**`einstellung`**: allgemeine Schlüssel-Wert-Einstellungen für den Vermittlungsablauf (ganzzahlig,
+größer 0). Im Moment steht dort `nachkontrolle_tage` (Standard 365): so viele Tage nach einer
+Vermittlung schlägt `sp_vermitteln` automatisch einen Nachkontrolltermin vor.
+
 ### 4.8 Gruppe G: Orte und Bezirkserkennung
 
 Ortsangaben speichern wir nicht als Freitext, sondern als Verweis auf einen Eintrag aus einer
@@ -395,7 +443,7 @@ der Datenbank. Aufbau von groß nach klein:
 | `suchzone` | id, name, reihenfolge | Berlin, Berliner Umland, weiteres Brandenburg |
 | `ort` | id, bundesland_id, name, ags, suchzone_id, aktiv | Berlin und 30 Brandenburger Gemeinden |
 | `bezirk` | id, ort_id, name, schluessel, suchname, Koordinaten | 12 Berliner Bezirke sowie Gemeinde-Mittelpunkte |
-| `bezirk_alias` | id, bezirk_id, name, suchname | 92 Einträge: Ortsteile und frühere Bezirke, z. B. Prenzlauer Berg gehört zu Pankow (alle 96 Ortsteile werden erkannt, gleichnamige wie „Spandau“ über den Bezirksnamen) |
+| `bezirk_alias` | id, bezirk_id, name, suchname | 101 Einträge (92 Berliner Ortsteile und frühere Bezirke, 9 für Brandenburger Orte), z. B. Prenzlauer Berg gehört zu Pankow (alle 96 Ortsteile werden erkannt, gleichnamige wie „Spandau“ über den Bezirksnamen) |
 
 **Dropdown:** Die View `bezirk_auswahl` liefert alle Bezirke der aktiven Orte in Berlin und
 Brandenburg.
@@ -434,21 +482,28 @@ dafür nicht geändert werden, das haben wir in einem Test mit Hamburg ausprobie
 
 ## 5. Der Vermittlungsprozess
 
+Der Zielablauf (Product-Owner-Entscheidung vom 2026-11-28) lautet: Bewerbung, Prüfung,
+Terminvorschlag, Gespräch bzw. Kennenlernen, Entscheidung, Vermittlung, Nachkontrolle.
+
 ```mermaid
 flowchart LR
     A[Tier wird erfasst<br/>Status: verfuegbar] --> B[Matching schlaegt<br/>passende Menschen vor]
     B --> C[Interessent merkt<br/>sich das Tier]
     C --> D[Bewerbung<br/>offen / in_pruefung]
-    D --> E[Termin<br/>Gespraech, Kennenlernen]
-    E --> R[sp_reservieren<br/>Tier: reserviert fuer diese Bewerbung]
+    D --> T[Termin: Gespraech oder Kennenlernen<br/>vorgeschlagen, dann bestaetigt]
+    T --> R[sp_reservieren<br/>Tier: reserviert fuer diese Bewerbung]
     R --> F{sp_vermitteln}
+    T --> F
     F -->|ok| G[Tier: vermittelt<br/>Bewerbung: angenommen<br/>andere Bewerbungen: abgelehnt]
     F -->|Fehler| H[Alles wird zurueckgerollt]
-    G --> I[Termin: Nachkontrolle]
+    G --> I[Termin Nachkontrolle<br/>automatisch vorgeschlagen]
     I --> J{sp_vermittlung_beenden}
     J -->|rueckgabe| A
-    J -->|verstorben / sonstiges| K[Tier: nicht_vermittelbar]
+    J -->|verstorben| V[Tier: verstorben]
+    J -->|sonstiges| K[Tier: nicht_vermittelbar]
 ```
+
+Das Reservieren ist optional: `sp_vermitteln` funktioniert mit und ohne vorherige Reservierung.
 
 **Status eines Tieres**
 
@@ -460,23 +515,82 @@ stateDiagram-v2
     verfuegbar --> vermittelt : sp_vermitteln
     reserviert --> vermittelt : sp_vermitteln
     vermittelt --> verfuegbar : sp_vermittlung_beenden (rueckgabe)
-    vermittelt --> nicht_vermittelbar : sp_vermittlung_beenden (sonst)
+    vermittelt --> verstorben : sp_vermittlung_beenden (verstorben)
+    vermittelt --> nicht_vermittelbar : sp_vermittlung_beenden (sonstiges)
     verfuegbar --> nicht_vermittelbar
+    verfuegbar --> geloescht : sp_tier_loeschen (mit Historie)
+    reserviert --> geloescht : sp_tier_loeschen (mit Historie)
 ```
+
+Die drei Endzustände bedeuten Verschiedenes: `nicht_vermittelbar` heißt „aus fachlichen Gründen
+gesperrt“, `verstorben` „nach einer Vermittlung verstorben“ und `geloescht` „administrativ
+archiviert“. Nur `verfuegbar` erscheint in Matching und Galerie, die anderen Status fallen
+automatisch heraus.
+
+**Status eines Termins**
+
+```mermaid
+stateDiagram-v2
+    [*] --> vorgeschlagen : neuer Termin (INSERT)
+    vorgeschlagen --> bestaetigt : sp_termin_status_setzen
+    vorgeschlagen --> abgesagt : sp_termin_status_setzen
+    vorgeschlagen --> storniert : sp_termin_status_setzen
+    bestaetigt --> abgesagt : sp_termin_status_setzen
+    bestaetigt --> storniert : sp_termin_status_setzen
+```
+
+`abgesagt` und `storniert` sind Endzustände. Einen Termin vorzuschlagen braucht keine eigene
+Prozedur: ein normales `INSERT` setzt den Status automatisch auf `vorgeschlagen`, und
+`trg_termin_pruefen` stellt sicher, dass der Mitarbeiter am Standort des Tieres arbeitet.
+`sp_termin_status_setzen(termin, neuer_status, mitarbeiter, interessent)` wird mit genau einem
+der beiden Parameter `mitarbeiter` oder `interessent` aufgerufen (der andere ist `NULL`). Die
+übergebene Person muss zur Bewerbung des Termins gehören, so können sowohl das Tierheim als auch
+die Interessenten auf einen Terminvorschlag reagieren.
 
 **Schutzregeln (Trigger und Prozedur)**
 - Bewerben kann man sich nur auf verfügbare Tiere und nur mit aktivem Profil.
 - Der Status `reserviert` geht nur zusammen mit einer laufenden Bewerbung für genau dieses Tier:
-  ein CHECK erzwingt, dass die Bewerbungsnummer gesetzt ist, ein Trigger prüft, dass sie wirklich
-  zu diesem Tier gehört. Reserviert, ohne dass jemand weiß für wen, kann also nicht passieren.
+  ein CHECK (`ck_tier_reservierung`) erzwingt, dass die Bewerbungsnummer gesetzt ist, ein Trigger
+  prüft, dass sie wirklich zu diesem Tier gehört. Reserviert, ohne dass jemand weiß für wen, kann
+  also nicht passieren. `sp_reservieren` setzt eine offene Bewerbung dabei automatisch auf
+  `in_pruefung`. Ein zweiter Aufruf für ein schon reserviertes Tier bricht mit einer Fehlermeldung
+  ab (Reservierung in diesem Status nicht möglich), es entsteht nichts doppelt.
 - Eine Vermittlung kann nur über `sp_vermitteln` angelegt werden, direkte Einträge werden blockiert.
 - `sp_vermitteln` prüft, ob die Bewerbung existiert, ob der Mitarbeiter am Standort des Tieres
   arbeitet, ob das Profil aktiv ist und ob der Status passt. Ist das Tier für eine *andere*
-  Bewerbung reserviert, bricht die Prozedur ab. Alles läuft in einer Transaktion,
-  geht etwas schief, wird nichts gespeichert.
+  Bewerbung reserviert, bricht die Prozedur ab. Zusätzlich verlangt sie einen **bestätigten
+  Termin** (`art` Gespräch oder Kennenlernen, `status = bestaetigt`) für dieselbe Bewerbung,
+  ein bloß vorgeschlagener Termin genügt nicht. Alles läuft in einer Transaktion, geht etwas
+  schief, wird nichts gespeichert.
 - Andere offene Bewerbungen für dasselbe Tier werden automatisch abgelehnt (mit Hinweis in der Notiz).
+- Nach einer erfolgreichen Vermittlung legt `sp_vermitteln` genau einen **Nachkontrolltermin** an
+  (`art = nachkontrolle`, Status `vorgeschlagen`, Datum = Vermittlungsdatum plus
+  `einstellung.nachkontrolle_tage`, aktuell 365 Tage). Weil ein Tier zurückgegeben und erneut
+  vermittelt werden kann, entsteht je Bewerbung genau eine Nachkontrolle.
 - Beenden kann eine Vermittlung nur `sp_vermittlung_beenden`, ebenfalls per Trigger abgesichert.
   Eine einmal beendete Vermittlung lässt sich nicht wieder öffnen, die Historie bleibt ehrlich.
+  Grund `rueckgabe`: das Tier ist wieder `verfuegbar`. Grund `verstorben`: das Tier bekommt den
+  eigenen Status `verstorben` und bleibt dauerhaft aus Matching und Galerie. Grund `sonstiges`:
+  das Tier wird `nicht_vermittelbar`. Die alte Vermittlung bleibt in jedem Fall als Historie stehen.
+- Tiere ändern darf nur, wer am Standort des Tieres arbeitet (oder Administration):
+  `trg_tier_standort_pruefen_insert/_update` prüfen das auch bei direkten Schreibzugriffen. Der
+  Schutz ist fail-closed, sind die dafür nötigen Sitzungsvariablen nicht gesetzt, wird blockiert
+  statt durchgelassen. Die schreibenden Prozeduren setzen sie bewusst selbst, weil sie schon eine
+  eigene, strengere Standortprüfung haben.
+
+**Benachrichtigungen:** Alle Ereignisse, die Interessenten betreffen, landen automatisch in der
+Tabelle `benachrichtigung` (Abschnitt 4.6), unabhängig davon, auf welchem Weg sie ausgelöst
+wurden:
+- `trg_termin_benachrichtigen` meldet jeden neuen Termin (auch die automatische Nachkontrolle).
+- `trg_bewerbung_benachrichtigen` meldet jeden Wechsel des Bewerbungsstatus auf `in_pruefung`,
+  `angenommen` oder `abgelehnt`, egal ob per Prozedur oder per direktem `UPDATE`.
+- `sp_reservieren`, `sp_reservierung_aufheben`, `sp_vermitteln`, `sp_vermittlung_beenden` und
+  `sp_termin_status_setzen` schreiben zusätzlich eigene, genauere Meldungen. Bei `verstorben`
+  kommt eine eigene, deutlich erkennbare Zusatzmeldung dazu.
+
+Alle Schreibwege sind durch die jeweilige Geschäftsregel (Statusvorbedingungen, Zustandsmaschine)
+von selbst idempotent: ein wiederholter oder ungültiger Aufruf erreicht das `INSERT` in
+`benachrichtigung` gar nicht erst, es entstehen keine doppelten Meldungen.
 
 ---
 
@@ -486,7 +600,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-    P[Alle Tiere x alle Interessenten<br/>Demo: 100 x 20 = 2000 Paare] --> S1
+    P[Alle Tiere x alle Interessenten<br/>Demo: 116 x 20 = 2320 Paare] --> S1
     S1[Stufe 1: 19 harte Kriterien<br/>View matching_entscheidung] -->|ausgeschlossen| X[Score 0 %<br/>mit Begruendung]
     S1 -->|pruefung_offen| O[Kein Score<br/>fehlende Angaben werden genannt]
     S1 -->|geeignet| S2[Stufe 2: 11 gewichtete Kategorien<br/>Views matching_kriterien + matching_score]
@@ -685,11 +799,23 @@ das Paar ist ausgeschlossen (Score 0 %) und beide Gründe werden angezeigt.
 |---|---|---|
 | `sp_vorschlaege_fuer_interessent` | `CALL sp_vorschlaege_fuer_interessent(17);` | passende Tiere, bester Score zuerst |
 | `sp_vorschlaege_fuer_tier` | `CALL sp_vorschlaege_fuer_tier(16);` | passende Menschen für ein Tier |
-| `sp_reservieren` | `CALL sp_reservieren(bewerbung_id, mitarbeiter_id);` | Tier für genau diese Bewerbung reservieren |
+| `sp_reservieren` | `CALL sp_reservieren(bewerbung_id, mitarbeiter_id);` | Tier für genau diese Bewerbung reservieren, offene Bewerbung wird `in_pruefung` |
 | `sp_reservierung_aufheben` | `CALL sp_reservierung_aufheben(tier_id, mitarbeiter_id);` | Tier wieder freigeben |
-| `sp_vermitteln` | `CALL sp_vermitteln(bewerbung_id, mitarbeiter_id);` | schließt eine Vermittlung sicher ab |
-| `sp_vermittlung_beenden` | `CALL sp_vermittlung_beenden(vermittlung_id, mitarbeiter_id, 'rueckgabe', 'Notiz');` | Vermittlung beenden; bei Rückgabe wird das Tier wieder verfügbar |
+| `sp_vermitteln` | `CALL sp_vermitteln(bewerbung_id, mitarbeiter_id);` | schließt eine Vermittlung sicher ab (bestätigter Termin nötig), legt die Nachkontrolle an |
+| `sp_vermittlung_beenden` | `CALL sp_vermittlung_beenden(vermittlung_id, mitarbeiter_id, 'rueckgabe', 'Notiz');` | Vermittlung beenden (`rueckgabe`, `verstorben`, `sonstiges`); bei Rückgabe wird das Tier wieder verfügbar |
 | `sp_interessent_loeschen` | `CALL sp_interessent_loeschen(id, @ergebnis);` | `geloescht` oder `anonymisiert` |
+| `sp_tier_loeschen` | `CALL sp_tier_loeschen(tier_id, mitarbeiter_id, ist_admin, @ergebnis);` | `geloescht` (ohne Historie) oder `archiviert` (Status `geloescht`, mit Historie) |
+| `sp_termin_status_setzen` | `CALL sp_termin_status_setzen(termin_id, 'bestaetigt', mitarbeiter_id, NULL);` | Terminstatus ändern; genau einer von Mitarbeiter/Interessent wird übergeben |
+| `sp_tier_foto_setzen` | `CALL sp_tier_foto_setzen(tier_id, schluessel, content_type, bytes, ist_ki, mitarbeiter_id, ist_admin, @alter_schluessel);` | Foto setzen oder ersetzen, liefert den alten Schlüssel zum Löschen der Datei |
+| `sp_tier_foto_loeschen` | `CALL sp_tier_foto_loeschen(tier_id, mitarbeiter_id, ist_admin, @alter_schluessel);` | Foto entfernen (ohne Foto kein Fehler) |
+
+Zusätzlich gibt es zwei **Testhilfen** in `07_tests/00_testdaten_infrastruktur.sql`:
+`sp_testdaten_generieren` und `sp_testdaten_aufraeumen` erzeugen bzw. entfernen synthetische Last-
+und Testdaten ab ID 900001, ohne die Demodaten anzufassen. Sie gehören nicht zur Fachlogik.
+
+Die Foto-Prozeduren führen die Standortprüfung nicht selbst aus. Sie liegt ausschließlich in den
+Triggern auf `tier_bild`, die Prozeduren sind nur der vorgesehene, race-sichere Weg. Der Aufrufer
+lädt die neue Datei zuerst hoch und löscht die alte erst nach dem erfolgreichen Commit (zwei Phasen).
 
 Die Vorschlagsprozeduren geben verständliche Fehlermeldungen aus, z. B. „Interessentenprofil
 nicht gefunden“, „Tier ist aktuell nicht für neue Vorschläge verfügbar“ oder „Jede
@@ -701,6 +827,7 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 |---|---|---|
 | `fn_text_normalisieren` | `fn_text_normalisieren('Neukölln')` | `neukoelln` |
 | `fn_levenshtein` | `fn_levenshtein('spandau', 'spandua')` | `2` (Anzahl Tippfehler) |
+| `fn_entfernung_km` | `fn_entfernung_km(lat1, lon1, lat2, lon2)` | Luftlinie in km (Kugelmodell), `NULL` bei fehlender Koordinate; Grundlage für Umkreis und Kategorie „Nähe“ |
 | `fn_bezirk_id` | `fn_bezirk_id('Prenzlauer Berg', NULL)` | `3` (Pankow) oder `NULL` |
 | `fn_bezirk_id_pflicht` | `fn_bezirk_id_pflicht('Atlantis')` | Fehler „Bezirk nicht erkannt …“ |
 
@@ -709,9 +836,14 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 | Trigger | Wann | Prüfung |
 |---|---|---|
 | `trg_bewerbung_pruefen` | vor neuer Bewerbung | Tier verfügbar, Profil aktiv |
+| `trg_bewerbung_benachrichtigen` | nach Änderung einer Bewerbung | Statuswechsel auf `in_pruefung`/`angenommen`/`abgelehnt` erzeugt eine Benachrichtigung |
 | `trg_vermittlung_pruefen` | vor neuer Vermittlung | nur über `sp_vermitteln` möglich |
 | `trg_tier_reservierung` | vor Änderung eines Tieres | Reservierung nur mit laufender Bewerbung für dieses Tier |
+| `trg_tier_standort_pruefen_insert` / `_update` | vor Einfügen/Ändern eines Tieres | nur Mitarbeitende des Standorts oder Administration (fail-closed) |
 | `trg_vermittlung_beenden_pruefen` | vor Änderung einer Vermittlung | Beenden nur über `sp_vermittlung_beenden`, kein Wiederöffnen |
+| `trg_termin_pruefen` | vor neuem Termin | Mitarbeiter arbeitet am Standort des Tieres |
+| `trg_termin_benachrichtigen` | nach neuem Termin | Benachrichtigung für den Interessenten (auch bei der automatischen Nachkontrolle) |
+| `trg_tier_bild_standort_pruefen_insert` / `_update` / `_delete` | vor Einfügen/Ändern/Löschen eines Tierfotos | nur Mitarbeitende des Standorts oder Administration |
 | `trg_bezirk_suchname_neu` / `_aendern` | vor Einfügen/Ändern eines Bezirks | Suchname automatisch vereinheitlichen |
 | `trg_bezirk_alias_suchname_neu` / `_aendern` | vor Einfügen/Ändern eines Ortsteils | Suchname automatisch vereinheitlichen |
 
@@ -734,12 +866,15 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 - Betreuungszeit plus Alleinzeit höchstens 24 Stunden (bei Tier und Mensch)
 - gewünschtes Mindestalter nicht über dem Höchstalter, gesicherter Balkon nur mit Balkon
 - die Rasse muss zur Tierart passen
-- Bezirke nur aus der Auswahlliste (im Moment Berlin). Derselbe Bezirk kann nicht ein
+- Bezirke nur aus der Auswahlliste (Berlin und die vorbereiteten Brandenburger Gemeinden). Derselbe Bezirk kann nicht ein
   zweites Mal in anderer Schreibweise angelegt werden (z. B. „Neukoelln“ neben „Neukölln“)
 
 **Datenschutz**
 - Interessenten tauchen nur mit Pseudonym auf, nicht mit ihrem echten Namen.
 - Tiere, Interessenten und Mitarbeitende sind ausgedachte Demodaten (E-Mail-Adressen mit `example.org`). Organisations- und Standortdaten sind recherchierte öffentliche Angaben und als `zu_pruefen` markiert.
+- Die Tierfotos der Demodaten sind KI-generiert und als solche gekennzeichnet (`ist_ki_generiert`); es wurden keine fremden Fotos oder Tierbeschreibungen kopiert.
+- Anmeldekonten für Mitarbeitende und Administration speichern nur bcrypt-Hashes, keine Klartext-Passwörter. Die Demo-Passwörter gelten ausschließlich für den lokalen Betrieb.
+- Die Oberfläche beendet eine Sitzung nach 20 Minuten Inaktivität automatisch. Ein Limit für falsche Anmeldeversuche gibt es noch nicht, das ist als offene Entscheidung dokumentiert (siehe Abschnitt 12).
 
 **Löschkonzept**
 
@@ -747,8 +882,8 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 |---|---|
 | Interessent ohne Bewerbungen | wird gelöscht, mit Wünschen, Merkliste usw. (Cascade) |
 | Interessent mit Bewerbungen | wird anonymisiert: Name und E-Mail ersetzt, Profildaten geleert, offene Bewerbungen zurückgezogen. Die Historie bleibt für das Tierheim erhalten |
-| Tier ohne Vorgeschichte | löschbar, Charakter/Bedürfnisse/Merkliste werden mitgelöscht |
-| Tier mit Bewerbungen/Vermittlungen | nicht löschbar (Historie geschützt) |
+| Tier ohne Vorgeschichte | wird hart gelöscht (`sp_tier_loeschen` meldet `geloescht`), Charakter/Bedürfnisse/Merkliste werden mitgelöscht |
+| Tier mit Bewerbungen/Vermittlungen | wird archiviert (`sp_tier_loeschen` meldet `archiviert`): der Datensatz bleibt mit Status `geloescht` stehen, damit Bewerbung und Vermittlung ihre Fremdschlüssel behalten. Eine vorhandene Reservierung wird dabei freigegeben. Ein direktes `DELETE` auf ein Tier mit Historie wird weiter vom Fremdschlüssel verhindert. |
 
 ---
 
@@ -763,21 +898,32 @@ gegen die jeweilige Primärquelle verifiziert werden. Nicht veröffentlichte Kap
 Die ersten 20 Tiere und 20 Interessenten (Profile 1-20) sind die ursprüngliche, komplett
 ausgedachte Grunddemo (Tiere auf den ersten fünf Standorten in Mitte, Pankow, Spandau,
 Neukölln und Lichtenberg; Interessenten in Berlin), darunter Hunde, Katzen, Kaninchen,
-Meerschweinchen und Vögel. Nach dem Meeting-Feedback in Phase 5 kamen 80 weitere, ebenso
-ausgedachte Tiere dazu (IDs 21-100, 20 je Tierart), verteilt auf deutlich mehr der oben
-recherchierten Standorte in Berlin und Brandenburg (nicht mehr nur die ersten fünf), inklusive
-Rassen aus dem neuen `tier_rasse`-Katalog. Wir haben absichtlich passende und unpassende Fälle
-eingebaut, damit man jede Regel einmal sieht. Die Bezirke sind wie bei einem Import
-unterschiedlich geschrieben (z. B. „neukolln“, „Berlin-Mitte“, „Prenzlauer Berg“, „Spandua“)
-und werden automatisch zugeordnet.
+Meerschweinchen und Vögel. Nach dem Meeting-Feedback kamen 80 weitere, ebenso ausgedachte Tiere
+dazu (IDs 21-100, 20 je Tierart), verteilt auf deutlich mehr der oben recherchierten Standorte in
+Berlin und Brandenburg (nicht mehr nur die ersten fünf), inklusive Rassen aus dem
+`tier_rasse`-Katalog. Zuletzt wurden 16 Reptilien und Fische ergänzt (IDs 101-116, je 8). Damit
+gibt es 116 Tiere: je 20 Hunde, Katzen, Kaninchen, Meerschweinchen und Vögel sowie je 8 Reptilien
+und Fische; alle haben den Status `verfuegbar`. 58 davon haben ein KI-generiertes Foto. Außerdem
+enthält die Demo 5 offene Bewerbungen, 5 Termine und noch keine Vermittlung. Wir haben absichtlich
+passende und unpassende Fälle eingebaut, damit man jede Regel einmal sieht. Die Bezirke sind wie
+bei einem Import unterschiedlich geschrieben (z. B. „neukolln“, „Berlin-Mitte“, „Prenzlauer Berg“,
+„Spandua“) und werden automatisch zugeordnet.
 
 **Ergebnis über alle Paare**
 
-Mit 100 Tieren x 20 Interessenten sind das jetzt 2000 statt vormals 400 Paare. Die konkrete
-Verteilung (geeignet/Prüfung offen/ausgeschlossen) muss nach der Phase-5-Erweiterung von QA neu
-gemessen werden (siehe `team/tasks.md` P5.3) - hier keine Zahl zu schätzen/fortzuschreiben, um
-keine falschen Werte stehen zu lassen. Dass die meisten Paare herausfallen, bleibt so gewollt:
-Schon der Tierartwunsch sortiert das meiste aus (wer eine Katze sucht, bekommt keinen Hund).
+Mit 116 Tieren x 20 Interessenten sind das 2.320 Paare. An der laufenden Datenbank gemessen
+(2026-11-30):
+
+| Eignung | Paare | Anteil |
+|---|---|---|
+| geeignet (Vorschlag möglich) | 286 | 12,3 % |
+| Prüfung offen | 72 | 3,1 % |
+| ausgeschlossen | 1.962 | 84,6 % |
+| **Summe** | **2.320** | |
+
+Die Zahl der Vorschläge (`matching_vorschlaege`) ist ebenfalls 286: alle geeigneten Paare haben
+ein verfügbares Tier, ein aktives Profil und erreichen den Mindestscore von 50 %. Dass die meisten Paare herausfallen, bleibt so gewollt: Schon der Tierartwunsch sortiert das meiste aus
+(wer eine Katze sucht, bekommt keinen Hund).
 
 **Absichtlich eingebaute Fälle**
 
@@ -798,22 +944,50 @@ Schon der Tierartwunsch sortiert das meiste aus (wer eine Katze sucht, bekommt k
 | 18 / Kruemel (70) | ausgeschlossen, Grenzfall knapp dahinter | Phase-5-Demonstrationsfall: `max_allein` 0,5 h unter der Alleinzeit |
 | 20 / Hoppel (53) | ausgeschlossen, nachvollziehbarer harter Ausschluss | Phase-5-Demonstrationsfall: verlangt mehr Kaninchen-Erfahrung als vorhanden |
 
-**Vorschläge für Profil 17:** die bisherige Beispielliste (Balu/Oskar/Bello/Momo/Wolke) ist seit
-der Phase-5-Demodaten-Erweiterung veraltet - mehrere der neuen Hunde/Kaninchen an
-Berlin-Standorten erfüllen ebenfalls Profil 17s harte Kriterien (Profil 17 schränkt per
-`max_suchzone_id` auf Berlin ein) und können die Vorschlagsliste verändern. Die tatsächliche
-Liste ist nach der Erweiterung neu durch einen echten Lauf von
-`CALL sp_vorschlaege_fuer_interessent(17)` zu ermitteln (siehe `team/tasks.md` P5.3/Blocker-Log) -
-hier bewusst keine geschätzte Liste eingetragen.
+**Vorschläge für Profil 17** (`CALL sp_vorschlaege_fuer_interessent(17)`, an der laufenden
+Datenbank gemessen am 2026-11-30): 14 Vorschläge, nach Score sortiert. Profil 17 schränkt per
+`max_suchzone_id` auf Berlin ein, deshalb kommen nur Berliner Standorte in Frage.
+
+| Rang | Tier (ID) | Score |
+|---|---|---|
+| 1 | Teddy2 (29) | 85,4 % |
+| 2 | Balu2 (22) | 85,0 % |
+| 3 | Rex (21) | 84,4 % |
+| 4 | Fluse (54) | 84,4 % |
+| 5 | Benny2 (62) | 84,2 % |
+| 6 | Rocky (28) | 83,5 % |
+| 7 | Balu (6) | 83,2 % |
+| 8 | Oskar (11) | 83,2 % |
+| 9 | Bello (16) | 83,0 % |
+| 10 | Nero (30) | 82,0 % |
+| 11 | Muemmel (60) | 81,6 % |
+| 12 | Peter2 (61) | 78,5 % |
+| 13 | Lasse (23) | 78,4 % |
+| 14 | Buddy (26) | 77,9 % |
+
+Bello (Rang 9) bleibt das durchgerechnete Beispiel aus Abschnitt 7. Die Rangfolge steht auch als
+Testerwartung in `03_prozedur_tests.sql`: ändert man Demodaten oder Gewichte, muss man sie dort
+nachziehen.
 
 ---
 
 ## 11. Tests
 
-Drei Testskripte prüfen alles automatisch und schreiben am Ende
-„ALLE … TESTS BESTANDEN“. Die Demodaten bleiben dabei gleich: Änderungen werden
-zurückgerollt oder mit eigenen Testdaten gemacht, die danach wieder gelöscht werden. Am
-Ende wird über eine Prüfsumme kontrolliert, dass wirklich alles wie vorher ist.
+Vier SQL-Testskripte (`01` bis `04`) und eine pytest-Suite für die Oberfläche prüfen alles
+automatisch. Jedes SQL-Skript schreibt am Ende eine Zusammenfassung (`ALLE … TESTS BESTANDEN`).
+Die Demodaten bleiben dabei gleich: `01` und `02` verändern nichts bzw. rollen ihre Änderungen
+zurück, `03` legt eigene Testdaten ab ID 9001 an und löscht sie wieder, `04` arbeitet mit eigenen
+Testdaten ab ID 900001 (Rollback bzw. Aufräumen mit Null-Rest-Prüfung am Ende). `03` kontrolliert
+zusätzlich über eine Prüfsumme, dass die Demodaten nach dem Lauf unverändert sind. Die
+Testdaten-Infrastruktur dafür steht in `07_tests/00_testdaten_infrastruktur.sql`
+(`sp_testdaten_generieren`, `sp_testdaten_aufraeumen`).
+
+**Stand (Testbericht, 2026-11-29, gegen MySQL 8.4.13 real ausgeführt):** 394 SQL-Tests und 137
+pytest-Tests, zusammen **531, alle bestanden, 0 Fehlschläge**. Die Einzelwerte und die
+Ausführungsbefehle stehen im [Testbericht](docs/testbericht-extremfaelle.md).
+
+### SQL-Tests
+
 
 | Datei | Bereich | Beispiele | Anzahl |
 |---|---|---|---|
@@ -823,7 +997,7 @@ Ende wird über eine Prüfsumme kontrolliert, dass wirklich alles wie vorher ist
 | 01_orts_tests | Demodaten | alle Bezirke richtig zugeordnet | 2 |
 | 01_orts_tests | Erweiterung | Ort abschalten, Hamburg ergänzen, „Mitte“ in zwei Städten | 4 |
 | 01_orts_tests | Datenqualität | doppelte Schreibweise, Profil ohne Bezirk, unbekannter Bezirk, ungültiger Gemeindeschlüssel, Importfehler | 7 |
-| 02_matching_tests | Struktur | 11 Kategorien mit Gewichtssumme 100, alle Tier-x-Interessent-Paare bewertet (2000 seit der Phase-5-Demodaten-Erweiterung), Werte zwischen 0 und 1 | 8 |
+| 02_matching_tests | Struktur | 11 Kategorien mit Gewichtssumme 100, alle Tier-x-Interessent-Paare bewertet (2.320 bei 116 Tieren x 20 Interessenten), Werte zwischen 0 und 1 | 8 |
 | 02_matching_tests | Entscheidungen | 11 bekannte Paare mit erwarteter Eignung und Begründung | 11 |
 | 02_matching_tests | Scores und Geofilter | 95,3 / 83,0 / 0 %, inklusive Zone/Umkreis | 6 |
 | 02_matching_tests | Abgestufter Score | weniger Wohnfläche senkt, mehr Budget erhöht den Score, Minimum = 63,3 % | 3 |
@@ -833,18 +1007,61 @@ Ende wird über eine Prüfsumme kontrolliert, dass wirklich alles wie vorher ist
 | 02_matching_tests | Mindestscore | Wert steht in der Tabelle, höherer Wert filtert, fehlender Wert = keine Vorschläge | 3 |
 | 02_matching_tests | Gewichtung | Summe 105 oder fehlendes Gewicht: kein Score | 2 |
 | 02_matching_tests | Datenqualität | ungültige Werte werden abgelehnt, inkl. Umkreis nur in 5-km-Schritten, max. 250 km, und eine gehärtete E-Mail-Regel (kein doppeltes @, kein Leerzeichen, Punkt im Domainteil) | 14 |
-| 03_prozedur_tests | Vorschläge | Reihenfolge, Vollständigkeit, beide Prozeduren nutzen dieselbe View | 7 |
-| 03_prozedur_tests | Fehlerfälle Vorschläge | falsche/unbekannte IDs, inaktiv, nicht verfügbar, falsche Gewichte, fehlender Mindestscore | 16 |
-| 03_prozedur_tests | Standort-Trigger (fail-closed) | roher Insert/Update auf `tier` ohne gesetzte Session-Variablen wird blockiert | 2 |
-| 03_prozedur_tests | Reservierung | reservieren, doppelt reservieren, von Hand reservieren, aufheben | 12 |
-| 03_prozedur_tests | Vermittlung | falscher Mitarbeiter, Rollback, Trigger, Erfolg, andere Bewerbungen abgelehnt | 11 |
-| 03_prozedur_tests | Vermittlung beenden | Rückgabe, erneute Vermittlung, verstorben, von Hand beenden, Wiederöffnen | 13 |
-| 03_prozedur_tests | Löschen | Anonymisieren, Löschen, Cascade, geschützte Historie | 6 |
-| 03_prozedur_tests | Stale-Reservierung | Interessent mit aktiver Reservierung gelöscht: Tier wird wieder freigegeben statt reserviert zu bleiben | 4 |
-| 03_prozedur_tests | Tiere löschen (Cascade) | Historie geschützt, Cascade bei Zusatzdaten | 3 |
-| 03_prozedur_tests | sp_tier_loeschen | hart löschen ohne Historie, archivieren mit Historie (auch bei vorher reserviertem Tier), Standort-/Admin-Prüfung | 13 |
-| 03_prozedur_tests | Unverändert | Demodaten nach den Tests gleich | 1 |
-| | **Summe** | | **206** |
+| 03_prozedur_tests | Vorschläge und Fehlerfälle | Rangfolge für Profil 17, Vorschläge für Tier 16, beide Prozeduren lesen dieselbe View, inaktive/nicht verfügbare Tiere, falsche Gewichte, fehlender Mindestscore | |
+| 03_prozedur_tests | Standort-Trigger (fail-closed) | roher Insert/Update auf `tier` ohne gesetzte Session-Variablen wird blockiert | |
+| 03_prozedur_tests | Reservierung | reservieren, doppelt reservieren, von Hand reservieren, aufheben, genau eine Benachrichtigung je Ereignis | |
+| 03_prozedur_tests | Termine | Terminstatus bestätigt/abgesagt | |
+| 03_prozedur_tests | Vermittlung | falscher Mitarbeiter, Rollback, Trigger, Erfolg, andere Bewerbungen abgelehnt, genau eine Nachkontrolle mit korrektem Datum | |
+| 03_prozedur_tests | Vermittlung beenden | Rückgabe, erneute Vermittlung, verstorben (eigener Status, Zusatzmeldung, aus Vorschlägen heraus), von Hand beenden, Wiederöffnen | |
+| 03_prozedur_tests | Löschen | Interessent anonymisieren/löschen, Stale-Reservierung wird freigegeben, Cascade, Historie geschützt | |
+| 03_prozedur_tests | `sp_tier_loeschen` | hart löschen ohne Historie, archivieren mit Historie (auch bei reserviertem Tier), Standort-/Admin-Prüfung | |
+| 03_prozedur_tests | Unverändert | Demodaten nach den Tests gleich (Prüfsumme) | |
+| 03_prozedur_tests | **Summe der Datei** | | **114** |
+| 04_extrem_tests | Phase 1: Constraint-Grenzfälle | jede Grenze beidseitig: Stunden, Erfahrung, Aktivität, Umkreis, Koordinaten, E-Mail, PLZ, UNIQUE, Fremdschlüssel, Feldlängen | 46 |
+| 04_extrem_tests | Phase 2: Trigger | Positiv- und Negativfall je Trigger, Massen-`UPDATE` über 1.000 Bewerbungen | 36 |
+| 04_extrem_tests | Phase 3: Prozeduren und Funktionen | Vorbedingungen, Idempotenz, Rollback, `ck_vermittlung_zeitraum`, `fn_bezirk_id` mit Tippfehlern und mehrdeutigen Treffern | 14 |
+| 04_extrem_tests | Phase 4: Matching-Score | Extremfälle der Teilpassungen, Gewichtung, Randwerte | 34 |
+| 04_extrem_tests | Phase 7: Robustheit | leere/NULL-Felder, Umlaut-Roundtrip, Zeitzonen/Schaltjahr, NULL-Exzesse, `datenstatus` | 32 |
+| 04_extrem_tests | **Summe der Datei** | | **162** |
+| | **Summe SQL** | 62 + 56 + 114 + 162 | **394** |
+
+Die Phasen 5 (Last und Skalierung) und 6 (Nebenläufigkeit) liefern keine Zeilen für die SQL-Datei,
+sondern Messwerte bzw. pytest-Szenarien (siehe unten und Abschnitt 12).
+
+### Tests der Oberfläche (pytest)
+
+`pytest ui/tests -q` läuft gegen die laufende Datenbank, legt eigene Daten an und räumt sie wieder
+weg (die Demodaten bleiben unverändert). Ohne laufende Datenbank oder ohne Demodaten überspringen
+sich die Tests selbst. Die 137 Tests decken ab:
+
+| Bereich | Prüft |
+|---|---|
+| Lesen | Prozedur und View liefern dasselbe, Score = Summe der gewichteten Teilpassungen, Begründungen werden nicht abgeschnitten |
+| Schreiben | Profil anlegen/ändern/löschen, CHECK-Constraints, doppelte E-Mail, Bewerbung auf nicht verfügbares Tier, idempotentes Tier-Anlegen per Token |
+| Prozess | reservieren, vermitteln, beenden, fremder Standort wird abgelehnt, Vermittlung von Hand blockiert, Benachrichtigungen |
+| Rollen und Seiten | Zugriffsmatrix aller Rollen, Anmeldung, jede Seite läuft fehlerfrei, fremde Rollen werden abgewiesen, Klickpfade |
+| Admin | Gewichte und Mindestscore ändern und wiederherstellen |
+| Bildverwaltung | Foto setzen/ersetzen/löschen, gemeinsam genutzte Bilddatei, lokaler Bildspeicher |
+| Umlaute | Katalogtexte und Fehlermeldungen ohne ASCII-Umlaut-Reste |
+| Nebenläufigkeit (Phase 6) | 6 Szenarien mit echten parallelen Verbindungen: konkurrierende Reservierung, Bewerbung, Vermittlung, Deadlock, Mehrfachklick |
+| Robustheit (Phase 7) | Session-Timeout, bcrypt, Sonderzeichen |
+
+### Extrem- und Lasttests (Ergebnisse)
+
+Der [Testbericht](docs/testbericht-extremfaelle.md) fasst die Kampagne aus
+[context/Testfälle.md](context/Testfälle.md) zusammen. Wichtigste Ergebnisse:
+- Keine der 531 Tests ist fehlgeschlagen, und unter Nebenläufigkeit wurde keine Dateninkonsistenz
+  gefunden (keine doppelten Schreibvorgänge, InnoDB löst den konstruierten Deadlock sauber auf).
+- **Performance:** Die Matching-Views bilden pro Abfrage ein ungefiltertes `CROSS JOIN` aus Tieren
+  und Interessenten, bevor nach Interessent oder Tier gefiltert wird. Bei der Demo (116 x 20)
+  spielt das keine Rolle. Ab etwa 300 bis 1.000 Tieren/Interessenten mit realistischer Trefferquote
+  steigen die Antwortzeiten auf Sekunden bis Minuten (gemessen: 173,9 s für
+  `sp_vorschlaege_fuer_interessent` bei 1.000 x 1.000 mit 34 Treffern). Für einen Live-Betrieb mit
+  wachsendem Bestand wäre ein Vorfilter oder eine Materialisierung nötig; die Entscheidung dazu
+  liegt beim Product Owner (siehe `team/decisions.md`).
+- Die Vorschlagsprozeduren haben kein `LIMIT` und keine Seitenaufteilung.
+- `datenstatus = 'zu_pruefen'` wird in keiner Matching-View gefiltert, das entspricht der
+  Dokumentation, wirkt sich aber aus, weil alle 33 Standorte der Demo diesen Status haben.
 
 ---
 
@@ -877,14 +1094,31 @@ die Erkennungsfunktion übersetzt Freitext aus anderen Quellen in die Liste.
   Haushaltsgröße sind über Wohnfläche, Garten und Kinder schon abgedeckt.
 - Garten und Treppen sind nur Ausschlusskriterien und zählen nicht im Score.
 - Bei sehr vielen Daten müsste man das Matching vorberechnen, weil im Moment jedes Tier mit
-  jedem Menschen verglichen wird.
+  jedem Menschen verglichen wird. Das ist gemessen (Abschnitt 11): bei der Demo (116 x 20) kein
+  Thema, ab etwa 300 bis 1.000 Tieren/Interessenten mit echten Treffern dauern Abfragen Sekunden
+  bis Minuten. Ein Vorfilter oder eine Materialisierung wäre dafür der nächste Schritt, die
+  Entscheidung liegt beim Product Owner.
+- Die Vorschlagsprozeduren geben alle Treffer zurück, ohne `LIMIT` oder Seitenaufteilung.
 - Gebietsauswahl und Umkreis sind in Datenbank und Streamlit-Fragebogen vorhanden; der Umkreis wird derzeit als Auswahlfeld und nicht als Schieberegler angeboten.
+- Eine Reservierung läuft nicht von selbst ab: nichts gibt ein veraltetes `reserviert` frei.
+- Weitere feste Zahlen stehen noch im SQL statt in `matching_einstellung`: die Basis 0,5 der
+  Reserve, die Referenz von 8 Stunden beim Alltagsrhythmus und die Levenshtein-Schwellen.
+- Alle Standorte der Demo sind `zu_pruefen`. Dieser Status wird im Matching nicht ausgewertet. Für
+  einen echten Betrieb müsste man jede Organisation gegen ihre Primärquelle prüfen. Die amtlichen
+  Gemeindeschlüssel (AGS) der Brandenburger Orte fehlen noch und sind bewusst nicht erfunden.
+  Viele Standortkoordinaten sind `NULL`; bei strengem Umkreis ergibt das korrekt „Prüfung offen“.
+- Bezirks- und Gemeindemittelpunkte sind Näherungswerte.
+- Getestet ist nur MySQL 8.4.13, die Kompatibilität mit 8.0.16 bis 8.3 ist nicht geprüft.
+- Anmeldung: Es gibt keine Sperre nach falschen Passwörtern. Fünf falsche Eingaben verhalten sich
+  wie eine. Für die lokale Demo ist das als Demo-Limit vorgesehen, für einen öffentlichen Betrieb
+  nicht (offene Entscheidung in `team/decisions.md`, ebenso die Hosting-Empfehlung in
+  [docs/architecture-review.md](docs/architecture-review.md), die vor einer Veröffentlichung sechs
+  Maßnahmen nennt).
 
 **Ausblick**
 - echte Tier- und Interessentendaten aus einer externen Quelle anbinden
   (die Bezirkserkennung ist dafür schon vorbereitet)
 - Erweiterung auf weitere Bundesländer mit amtlichen Gemeindeschlüsseln und Geokoordinaten
-- Termine prüfen, ob der Mitarbeiter am Standort des Tieres arbeitet
 - weitere Stellschrauben in `matching_einstellung` statt im Code
 - Ausbau der Weboberfläche für Interessenten, Mitarbeitende und Administration – siehe
   [Abschnitt 16](#16-benutzungsoberfläche)
@@ -893,38 +1127,622 @@ die Erkennungsfunktion übersetzt Freitext aus anderen Quellen in die Liste.
 
 ## 13. Gliederung für die Präsentation
 
-| Folie | Inhalt | Wo steht es hier? |
-|---|---|---|
-| 1 | Titel: Paws & Match | |
-| 2 | Problem: Fehlvermittlungen und Rückgaben | Abschnitt 1 |
-| 3 | Unsere Lösung und Prinzipien | Abschnitt 1 |
-| 4 | Projekt in Zahlen | Abschnitt 2 |
-| 5 | Datenmodell (ER-Diagramm, 7 Gruppen) | Abschnitt 4.1 |
-| 6 | Kerntabellen Tier und Interessent | Abschnitt 4.4 |
-| 7 | Orte: Dropdown, Suchzonen und Entfernung | Abschnitt 4.8 |
-| 8 | Vermittlungsprozess und Schutzregeln | Abschnitt 5 |
-| 9 | Algorithmus: 3 Stufen (Türsteher, Benotung, Empfehlung) | Abschnitt 6.1 |
-| 10 | Harte Kriterien als Ampel | Abschnitt 6.2 |
-| 11 | Score: Reserve-Idee und 11 Kategorien | Abschnitt 6.3 |
-| 12 | Rechenbeispiel Bello + Profil 17 | Abschnitt 7 |
-| 13 | Live-Demo: `CALL sp_vorschlaege_fuer_interessent(17);` | Abschnitt 8 |
-| 14 | Datenqualität, Datenschutz, Löschkonzept | Abschnitt 9 |
-| 15 | Ergebnisse der Demodaten | Abschnitt 10 |
-| 16 | Qualitätssicherung: 206 automatische Tests | Abschnitt 11 |
-| 17 | Entscheidungen, Grenzen, Ausblick | Abschnitt 12 |
+Dieser Abschnitt bündelt alles, was für die Präsentation gebraucht wird: eine Gliederung mit
+Fundstellen (13.1) und das Material zu den Punkten, die sonst nirgends in diesem Dokument
+stehen (13.2 bis 13.17). Alle Zahlen stammen aus dem Code bzw. aus der laufenden Datenbank
+(Stand 2026-11-30), nicht aus Schätzungen.
 
-**Live-Demo in MySQL Workbench**
+### 13.1 Gliederung und Fundstellen
+
+| Nr. | Punkt | Kernaussage für die Folie | Fundstelle |
+|---|---|---|---|
+| 1 | Catchy Opening | Einstieg über die Frage „Warum kommt ein Tier zurück?“ | [13.2](#132-opening-motivation-und-use-cases) |
+| 2 | Projektvorstellung | Tierheim-Matching in MySQL, nachvollziehbar und mit Begründung | Abschnitt 1 und 2 |
+| 3 | Motivation | Fehlvermittlungen vermeiden | [13.2](#132-opening-motivation-und-use-cases) |
+| 4 | Use Cases | vier Rollen, vier Ziele | [13.2](#132-opening-motivation-und-use-cases) |
+| 5 | Weg zum Ziel | von der ersten Matching-Abfrage zur Plattform in gut zehn Tagen | [13.3](#133-weg-zum-ziel) |
+| 6 | Blueprints | Pläne und Entwürfe vor der Umsetzung | [13.4](#134-blueprints-und-gesamtkomplexität) |
+| 7 | Gesamtkomplexität | 40 Tabellen, 16 Trigger, 531 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
+| 8 | ER-Modell | 39 Tabellen in 7 Gruppen | Abschnitt 4.1 |
+| 9 | Sequenzdiagramm | vom Profil bis zur Nachkontrolle | [13.5](#135-sequenzdiagramm) |
+| 10 | SQL | was SQL hier leistet, über reines Abfragen hinaus | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
+| 11 | Code-Beispiele | View, Formel, Trigger, generierte Spalte, Python-Anbindung | [13.9](#139-code-beispiele) |
+| 12 | Architektur | dünne Oberfläche, alle Regeln in SQL | [13.6](#136-architektur) |
+| 13 | Hosting/Server | lokal heute, Azure als geprüfte Empfehlung | [13.7](#137-hostingserver) |
+| 14 | technische Umsetzung | Stack, Installation, Konventionen | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
+| 15 | Datenbankintegration | Pool, Prozeduraufrufe, Fehlerübersetzung | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
+| 16 | Matching-Algorithmus | drei Stufen: Türsteher, Benotung, Empfehlung | Abschnitt 6 und 7 |
+| 17 | Matching-Gewichtungen | 11 Kategorien, Summe 100, per Tabelle änderbar | [13.10](#1310-matching-gewichtungen) |
+| 18 | Beispielabfrage | Abfragen mit echten Ergebnissen | [13.11](#1311-beispielabfragen) |
+| 19 | Matching-Algorithmus bei Testfällen | Verhalten an Demo- und Extremfällen | [13.12](#1312-matching-verhalten-bei-testfällen) |
+| 20 | Testfälle allgemein | 531 Tests, acht Phasen der Testkampagne | [13.13](#1313-testfälle-allgemein) |
+| 21 | Probleme | was schiefging und wie es gelöst wurde | [13.14](#1314-probleme) |
+| 22 | Nice-to-haves | was bewusst offen blieb | [13.15](#1315-nice-to-haves) |
+| 23 | Lessons Learned | was wir mitnehmen | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
+| 24 | kritische Reflexion | Grenzen, die man ehrlich benennen sollte | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
+| 25 | Live-Demo | Ablauf mit echten Konten und Erwartungswerten | [13.17](#1317-live-demo) |
+
+### 13.2 Opening, Motivation und Use Cases
+
+**Opening (Vorschlag):** Eine Familie nimmt einen Hund auf und gibt ihn nach einigen Wochen
+zurück, weil die Wohnung zu klein war oder zu wenig Zeit blieb. Daraus die Frage an das
+Publikum: *Wie hätte man das vorher wissen können?* Überleitung: „Wie eine Dating-Seite, nur
+dass das Match ein Tier ist“ (so beschreibt es auch die Oberfläche). Als stärkster Moment
+eignet sich ein Live-Ergebnis: Profil 17 passt zu Bello mit **83,0 %**, Profil 19 wird für
+denselben Hund ausgeschlossen, und die Datenbank nennt die zwei Gründe im Klartext.
+
+**Motivation:** Viele Tiere kommen zurück ins Tierheim, weil die Vermittlung nicht gepasst hat
+(zu wenig Zeit, falsche Wohnung, Ärger mit anderen Tieren im Haushalt, siehe Abschnitt 1).
+Mit einem nachvollziehbaren Matching können Mitarbeitende gezielt die richtigen Menschen
+ansprechen. Drei Prinzipien tragen das Projekt: jede Ablehnung hat einen Grund, fehlende
+Angaben werden nicht geraten („Prüfung offen“), und alle Regeln liegen in SQL.
+
+**Use Cases:**
+
+| Rolle | Ziel | Beispiel im System |
+|---|---|---|
+| Besucher | stöbern, ohne sich zu registrieren | Galerie mit Fotos, Tierdetail |
+| Interessent | ein passendes Tier finden und verstehen, warum | Fragebogen, „Meine Matches“ mit „Warum passt das?“, Bewerbung, Terminbestätigung, Benachrichtigungen |
+| Mitarbeitende | Tiere pflegen und Vermittlungen sicher abwickeln | Tiere verwalten, Fotos, Termine, Reservieren, Vermitteln, Rückgabe |
+| Administration | Prioritäten des Tierheims steuern | Gewichte und Mindestscore ändern, Vorschau, Auswertung, Konten |
+| Datenimport (später) | Freitext aus fremden Quellen übernehmen | Bezirkserkennung `fn_bezirk_id` mit Tippfehlertoleranz |
+
+### 13.3 Weg zum Ziel
+
+Das Projekt entstand in Etappen (73 Commits bis zum 2026-11-29):
+
+| Datum | Meilenstein |
+|---|---|
+| 18.11. | Start: erste MySQL-Datenbank mit funktionierendem Algorithmus, Begründungen, Demo-Profile, erste Matching-Tests |
+| 19.11. | Profile erweitert (Rasse, Größe, Pflegeaufwand, Gesundheit, Wohnsituation), harte Kriterien zentral in `matching_entscheidung`, Score und Vorschlagsprozeduren darauf umgestellt |
+| 20.11. | SQL-Struktur bereinigt, einheitliche Ausführungsreihenfolge, Ordner `paws_and_match` |
+| 22.11. | Basisschema nach einem Fehler wiederhergestellt, Score ohne künstliche Basis neu gebaut, Bezirke als Auswahlliste mit Texterkennung |
+| 25.11. | Streamlit-Oberfläche |
+| 26.11. | Reservierungsstatus, 11 Score-Kategorien, 100 Demotiere, Workflow in Reservieren, Vermitteln und Beenden aufgeteilt |
+| 28.11. | Termine mit Status, Nachkontrolle, Benachrichtigungen, Tierstatus `verstorben`, Reptilien und Fische |
+| 29.11. | neue Oberfläche, Architektur- und Hosting-Review, Tierfotos und Bildverwaltung, Extrem- und Lasttestkampagne |
+| 30.11. | Dokumentation vereinheitlicht |
+
+Die Arbeit lief in zehn Phasen (Bestandsaufnahme, risikoarme Verbesserungen, Abschlussprüfung,
+zwei Runden Meeting-Feedback, Erweiterungen, Redesign, Review, Bildverwaltung, Testkampagne),
+dokumentiert in `team/tasks.md`.
+
+### 13.4 Blueprints und Gesamtkomplexität
+
+**Blueprints** (Entwürfe, die vor der Umsetzung standen):
+- ER-Modell, Prozess- und Statusdiagramme: Abschnitt 4.1 und 5
+- Matching-Pipeline: Abschnitt 6.1
+- [Architektur-Review mit Hosting-Konzept](docs/architecture-review.md)
+- [Plan der Bildverwaltung](docs/image-management-plan.md) (vor der Umsetzung freigegeben)
+- [Testplan der Extremtestkampagne](context/Testfälle.md)
+- Roadmap und Entscheidungsprotokoll: `team/roadmap.md`, `team/decisions.md`
+
+**Gesamtkomplexität** (gemessen am 2026-11-30):
+
+| Bereich | Umfang |
+|---|---|
+| Datenmodell | 40 Tabellen mit 282 Spalten, 55 Fremdschlüsseln, 77 CHECK- und 30 UNIQUE-Constraints |
+| Datenbanklogik | 7 Views, 13 Prozeduren (11 fachliche), 5 Funktionen, 16 Trigger |
+| Matching | 19 harte Kriterien, 11 gewichtete Kategorien, 2.320 bewertete Paare in der Demo |
+| SQL-Code | 28 Dateien, rund 6.700 Zeilen (davon rund 3.200 Testcode) |
+| Oberfläche | 15 Seiten, rund 5.700 Zeilen Python, vier Rollen |
+| Tests | 394 SQL- und 137 pytest-Tests, alle bestanden |
+| Daten | 116 Tiere, 20 Interessenten, 39 Organisationen, 33 Standorte, 73 Rassen, 58 Fotos |
+
+### 13.5 Sequenzdiagramm
+
+Der Weg vom Profil bis zur Vermittlung. Jeder Pfeil in die Datenbank ist eine View-Abfrage,
+ein Prozeduraufruf oder ein `INSERT`, bei dem Trigger die Regeln durchsetzen.
+
+```mermaid
+sequenceDiagram
+    actor I as Interessent
+    participant UI as Streamlit-Oberfläche
+    participant DB as MySQL mit Views, Prozeduren und Triggern
+    actor M as Mitarbeitende
+
+    I->>UI: Profil ausfüllen, E-Mail genügt
+    UI->>DB: INSERT interessent mit Wünschen
+    I->>UI: Meine Matches öffnen
+    UI->>DB: CALL sp_vorschlaege_fuer_interessent
+    Note over DB: matching_vorschlaege liest matching_score, matching_kriterien und matching_entscheidung
+    DB-->>UI: Tiere mit Score und Begründung
+    I->>UI: Auf ein Tier bewerben
+    UI->>DB: INSERT bewerbung
+    Note over DB: trg_bewerbung_pruefen verlangt verfügbares Tier und aktives Profil
+    M->>UI: Termin vorschlagen
+    UI->>DB: INSERT termin mit Status vorgeschlagen
+    Note over DB: trg_termin_pruefen und trg_termin_benachrichtigen
+    I->>UI: Termin bestätigen
+    UI->>DB: CALL sp_termin_status_setzen
+    M->>UI: Tier reservieren, optional
+    UI->>DB: CALL sp_reservieren
+    M->>UI: Vermitteln
+    UI->>DB: CALL sp_vermitteln
+    Note over DB: eine Transaktion mit Status, Vermittlung, Absage der Mitbewerber, Nachkontrolle und Benachrichtigung
+    DB-->>UI: Erfolg oder Fehlermeldung aus SIGNAL
+```
+
+### 13.6 Architektur
+
+```mermaid
+flowchart TD
+    B["Browser: Besucher, Interessent, Mitarbeitende, Administration"] --> S["Streamlit-App ui/: Seiten, Rollenprüfung, Anzeige"]
+    S --> Q["queries.py und db.py: alle SQL-Anweisungen, Verbindungspool, Fehlerübersetzung"]
+    S --> BS["bildspeicher.py"]
+    BS --> F["Bilddateien: lokal oder Azure Blob Storage"]
+    Q --> V
+    Q --> P
+    subgraph MySQL["MySQL 8.4, Datenbank paws_match"]
+        V["Views: Entscheidung, Kriterien, Score, Vorschläge"]
+        P["Prozeduren: Vorschläge, Reservieren, Vermitteln, Termine, Löschen, Fotos"]
+        T["Trigger, CHECK und Fremdschlüssel: Schutzregeln"]
+        D[("40 Tabellen")]
+    end
+    V --> D
+    P --> D
+    T --- D
+```
+
+**Leitprinzip: Single Source of Truth in SQL.** Matching- und Vermittlungsregeln stehen
+ausschließlich in Views, Prozeduren und Triggern. Die Oberfläche liest und ruft auf, rechnet
+aber nichts nach. Das Beispiel: die Regeln für Vorschläge stehen nur in `matching_vorschlaege`,
+Prozeduren, Ausgabe, Tests und Oberfläche lesen alle daraus.
+
+**Bewusste Entscheidungen:** keine ORMs, keine eigene Backend-API, keine Trennung in
+`frontend/` und `backend/`. Der [Architektur-Review](docs/architecture-review.md) hat das aus
+vier Blickwinkeln (Datenbank/Matching, Prozeduren/Trigger, Oberfläche, Tests) geprüft und
+bestätigt. Wer nur die Oberfläche ersetzt, behält alle Regeln.
+
+### 13.7 Hosting/Server
+
+**Heute:** alles läuft lokal. Datenbank: portables MySQL 8.4.13 (Port 3399), Oberfläche:
+`streamlit run ui/app.py` auf Port 8501. Ein öffentliches Hosting ist **nicht umgesetzt**, nur
+geprüft und geplant.
+
+**Empfehlung des Reviews:** Azure Container Apps für die Streamlit-App plus Azure Database for
+MySQL Flexible Server (Azure for Students). Gründe: einzige geprüfte Option mit offiziell
+bestätigter MySQL-8.4-Kompatibilität für Prozeduren, Trigger und `utf8mb4_0900_ai_ci`, und
+WebSocket-Unterstützung für Streamlit.
+
+| Option | Einschätzung |
+|---|---|
+| Azure Container Apps + MySQL Flexible Server | empfohlen, Studentenguthaben, Betriebsaufwand mittel |
+| Railway | gültige Rückfalloption, niedriger Aufwand, ca. 5 US-Dollar im Monat |
+| Render | scheidet aus, kein verwaltetes MySQL |
+| Hetzner VPS | größte Kontrolle, aber höchster Betriebsaufwand |
+
+**Vor einer öffentlichen Bereitstellung nötig (sechs P0-Maßnahmen):** eigener
+eingeschränkter DB-Benutzer statt `root` ohne Passwort, TLS-Verbindung, Admin-Demozugang auf
+der öffentlichen Instanz abschalten, das zerstörende Installationsskript entschärfen, CI so
+bauen, dass übersprungene Tests nicht als Erfolg zählen, und ein Transparenzhinweis zur
+vereinfachten Anmeldung (dieser ist bereits auf der Startseite umgesetzt). Geplant ist außerdem
+eine Pipeline mit drei Stufen (Test, Build, Deploy mit manueller Freigabe) in GitHub Actions.
+Die Tierfotos sollen in Azure Blob Storage liegen. Dieser Pfad ist im Code vorhanden, aber
+mangels Storage-Account ungetestet.
+
+### 13.8 SQL, technische Umsetzung und Datenbankintegration
+
+**Was SQL hier leistet (über Abfragen hinaus):**
+- **Views als Pipeline:** drei aufeinander aufbauende Stufen, jede Regel genau einmal.
+- **Constraints:** 77 CHECK-Regeln, 55 Fremdschlüssel; ungültige Werte werden gar nicht erst
+  gespeichert.
+- **Trigger:** 16 Trigger setzen Geschäftsregeln durch, auch gegen direkte Schreibzugriffe
+  (z. B. Standortberechtigung, fail-closed).
+- **Generierte Spalte + UNIQUE:** `vermittlung.aktives_tier` stellt sicher, dass ein Tier nur eine
+  aktive Vermittlung hat, ohne dass Code etwas prüfen muss.
+- **Transaktionen und Sperren:** `START TRANSACTION`, `SELECT ... FOR UPDATE` in fester
+  Reihenfolge (erst Tier, dann Bewerbung) und `EXIT HANDLER` mit Rollback in den schreibenden
+  Prozeduren.
+- **Fehlermeldungen aus der Datenbank:** `SIGNAL SQLSTATE '45000'` liefert Sätze, die die
+  Oberfläche unverändert anzeigt.
+- **Funktionen:** Texterkennung (`fn_text_normalisieren`, `fn_levenshtein`, `fn_bezirk_id`) und
+  Luftlinie per `ST_Distance_Sphere` (`fn_entfernung_km`).
+
+**Technische Umsetzung:**
+
+| Bereich | Technik |
+|---|---|
+| Datenbank | MySQL 8.4.13 (Mindestversion 8.0.16), InnoDB, `utf8mb4_0900_ai_ci` |
+| Oberfläche | Python mit Streamlit, `mysql-connector-python`, `bcrypt`, `pandas`, `altair` |
+| Bilder | `Pillow` zur Inhaltsprüfung, Speicher lokal oder Azure Blob Storage |
+| Tests | SQL-Skripte mit `test_ergebnis`-Tabelle, `pytest` |
+| Installation | 28 nummerierte Skripte, beliebig oft wiederholbar (Schritt 1 legt die Datenbank neu an) |
+| Konvention | Bezeichner, Kommentare und Meldungen in SQL ohne Umlaute (`ae/oe/ue/ss`), Umlaute nur in der Oberfläche |
+
+**Datenbankintegration:** `ui/db.py` hält einen Verbindungspool (5 Verbindungen, UTF-8,
+Zeitzone UTC) und bietet drei Wege: `abfrage` für Lesen, `prozedur` für `CALL` mit allen
+Ergebnismengen und `transaktion` für mehrere Schreibschritte als Einheit. Alle SQL-Anweisungen
+der Oberfläche stehen zentral in `ui/queries.py`. Fehler der Datenbank werden in
+verständliche Sätze übersetzt (`verstaendlicher_fehler`), Meldungen aus `SIGNAL` bleiben
+unverändert. Für die Standortberechtigung setzt die Oberfläche kurz die Sitzungsvariablen
+`@pm_mitarbeiter_id` und `@pm_ist_admin`, die die Trigger auswerten, und löscht sie danach
+wieder.
+
+### 13.9 Code-Beispiele
+
+**1. Eine Stelle für alle Vorschlagsregeln** (`04_matching/03_matching_vorschlaege.sql`):
+
+```sql
+CREATE OR REPLACE VIEW matching_vorschlaege_alle AS
+SELECT s.tier_id, s.interessent_id, s.tiername, s.match_prozent, s.datenabdeckung_prozent, ...
+FROM matching_score s
+JOIN tier t ON t.id = s.tier_id
+...
+WHERE s.eignung = 'geeignet'
+  AND s.tierstatus = 'verfuegbar'
+  AND s.interessent_aktiv = 1
+  AND s.gewichtung_vollstaendig = 1;
+
+CREATE OR REPLACE VIEW matching_vorschlaege AS
+WITH einstellung AS (
+    SELECT MAX(CASE WHEN schluessel = 'mindestscore' THEN wert END) AS mindestscore
+    FROM matching_einstellung
+)
+SELECT v.*, e.mindestscore
+FROM matching_vorschlaege_alle v
+CROSS JOIN einstellung e
+WHERE v.match_prozent >= e.mindestscore;
+```
+
+**2. Die Reserve-Formel** (`04_matching/02_matching_score.sql`): genau am Minimum 0,5, bei
+doppeltem Angebot 1,0, fehlende Angaben bleiben `NULL`.
+
+```sql
+CASE WHEN b.min_wohnflaeche = 0 THEN 1
+     WHEN b.wohnflaeche IS NULL OR b.min_wohnflaeche IS NULL THEN NULL
+     WHEN b.wohnflaeche < b.min_wohnflaeche THEN 0
+     ELSE LEAST(1, 0.5 + 0.5 * (b.wohnflaeche - b.min_wohnflaeche) / b.min_wohnflaeche)
+END AS wohn_passung
+```
+
+**3. Schutzregel als Trigger** (`01_grundlage/03_tabellen_anlegen.sql`): Reservieren geht nur
+mit einer laufenden Bewerbung für genau dieses Tier.
+
+```sql
+CREATE TRIGGER trg_tier_reservierung
+BEFORE UPDATE ON tier
+FOR EACH ROW
+BEGIN
+    IF NEW.reserviert_fuer_bewerbung_id IS NOT NULL THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM bewerbung b
+            WHERE b.id = NEW.reserviert_fuer_bewerbung_id
+              AND b.tier_id = NEW.id
+              AND b.status IN ('offen', 'in_pruefung', 'angenommen')
+        ) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Reservierung braucht eine laufende Bewerbung fuer dieses Tier.';
+        END IF;
+    END IF;
+END
+```
+
+**4. Regel ohne Code: generierte Spalte** (`vermittlung`): höchstens eine aktive Vermittlung
+je Tier, nach dem Beenden ist die Spalte `NULL` und das Tier kann erneut vermittelt werden.
+
+```sql
+aktives_tier INT GENERATED ALWAYS AS (CASE WHEN beendet_am IS NULL THEN tier_id ELSE NULL END) STORED,
+CONSTRAINT uq_vermittlung_aktives_tier UNIQUE (aktives_tier)
+```
+
+**5. Vorbedingung in einer Prozedur** (`05_prozeduren/05_vermitteln.sql`):
+
+```sql
+IF NOT EXISTS (
+    SELECT 1 FROM termin
+    WHERE bewerbung_id = p_bewerbung
+      AND art IN ('gespraech', 'kennenlernen')
+      AND status = 'bestaetigt'
+) THEN
+    SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Vermittlung braucht vorher einen bestaetigten Gespraechs- oder Kennenlerntermin.';
+END IF;
+```
+
+**6. Anbindung in Python** (`ui/db.py`): die Oberfläche ruft nur auf und übersetzt Fehler.
+
+```python
+def prozedur(name, parameter=()):
+    with verbindung() as conn:
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.callproc(name, tuple(parameter))
+            return [list(ergebnis.fetchall()) for ergebnis in cursor.stored_results()]
+        except mysql.connector.Error as fehler:
+            raise DatenbankFehler(verstaendlicher_fehler(fehler), fehler) from fehler
+        finally:
+            cursor.close()
+```
+
+### 13.10 Matching-Gewichtungen
+
+```mermaid
+pie showData
+    title Matching-Gewichtung in Prozent, Summe 100
+    "Tierart" : 20
+    "Aktivität" : 13
+    "Zeit" : 13
+    "Wohnsituation" : 13
+    "Erfahrung" : 9
+    "Verträglichkeit" : 9
+    "Gesundheit" : 7
+    "Alltagsrhythmus" : 5
+    "Budget" : 4
+    "Charakter" : 4
+    "Nähe" : 3
+```
+
+Die Gewichte stehen in `matching_gewichtung` und lassen sich ohne Eingriff in die SQL-Logik
+ändern, auch über die Administrationsseite der Oberfläche. Eine Summe ungleich 100 wird
+abgelehnt: ohne gültige Gewichtung gibt es weder Score noch Vorschläge. Die Basis 0,5 der
+Reserve-Formel ist eine Setzung (Abschnitt 12), keine kalibrierte Größe.
+
+### 13.11 Beispielabfragen
+
+Alle Ergebnisse stammen aus der Demodatenbank (2026-11-30).
+
+**Wie verteilen sich die 2.320 Paare?**
+
+```sql
+SELECT eignung, COUNT(*) AS paare
+FROM matching_entscheidung
+GROUP BY eignung ORDER BY paare DESC;
+```
+
+| eignung | paare |
+|---|---|
+| ausgeschlossen | 1962 |
+| geeignet | 286 |
+| pruefung_offen | 72 |
+
+**Die besten drei Tiere für Profil 17:**
+
+```sql
+SELECT tier_id, tiername, standort, ROUND(match_prozent,1) AS match_prozent,
+       ROUND(datenabdeckung_prozent,0) AS abdeckung
+FROM matching_vorschlaege
+WHERE interessent_id = 17
+ORDER BY match_prozent DESC LIMIT 3;
+```
+
+| tier_id | tiername | standort | match_prozent | abdeckung |
+|---|---|---|---|---|
+| 29 | Teddy2 | Auxilium Animalis | 85,4 | 100 |
+| 22 | Balu2 | Hundehoffnung Berlin | 85,0 | 100 |
+| 21 | Rex | Tierheim Berlin | 84,4 | 100 |
+
+**Vorschläge je Tierart:**
+
+```sql
+SELECT tierart, COUNT(*) AS vorschlaege, ROUND(AVG(match_prozent),1) AS durchschnitt
+FROM matching_vorschlaege
+GROUP BY tierart ORDER BY vorschlaege DESC;
+```
+
+| tierart | vorschlaege | durchschnitt |
+|---|---|---|
+| Hund | 68 | 82,5 |
+| Katze | 65 | 82,8 |
+| Vogel | 57 | 83,9 |
+| Meerschweinchen | 49 | 85,9 |
+| Kaninchen | 47 | 86,4 |
+
+Reptilien und Fische tauchen nicht auf, weil kein Demo-Interessent sie wünscht (siehe 13.16).
+
+**Warum wird ein Paar ausgeschlossen?**
+
+```sql
+SELECT tiername, eignung, ausschlussgruende
+FROM matching_score WHERE interessent_id = 19 AND tier_id = 16;
+```
+
+Ergebnis: Bello, ausgeschlossen, „Katzenvertraeglichkeit: Anforderung nicht erfuellt |
+Tierartspezifische Erfahrung: Anforderung nicht erfuellt“.
+
+**Aus welchen Bausteinen besteht ein Score?**
+
+```sql
+SELECT kriterium, ROUND(passung,3) AS passung
+FROM matching_kriterien WHERE interessent_id = 17 AND tier_id = 16;
+```
+
+Ergebnis für Profil 17 und Bello: Tierart 1,000, Alltagsrhythmus 1,000, Gesundheit 1,000, Nähe
+1,000, Zeit 0,813, Aktivität 0,750, Erfahrung 0,750, Verträglichkeit 0,750, Budget 0,714,
+Wohnsituation 0,714, Charakter 0,500. Gewichtet ergibt das 83,0 % (Rechnung in Abschnitt 7).
+
+### 13.12 Matching-Verhalten bei Testfällen
+
+**Absichtlich gebaute Demofälle** (an der Datenbank gemessen, siehe auch Abschnitt 10):
+
+| Fall | Erwartung | Ergebnis |
+|---|---|---|
+| Profil 17 und Bello | geeignet, Rechenbeispiel | 83,0 %, Abdeckung 100 % |
+| Profil 1 und Bruno | fast perfekt | 95,3 % |
+| Profil 1 und Rex | sehr gutes Match | 96,9 % |
+| Profil 4 und Pino | geeignet, Training bestätigt | 94,6 % |
+| Profil 16 und Mira | mittleres Match | 67,2 % |
+| Profil 18 und Keks | Grenzfall: Alleinzeit exakt gleich `max_allein` | geeignet, 82,9 % |
+| Profil 18 und Kruemel | Grenzfall: `max_allein` 0,5 h darunter | ausgeschlossen, Score 0 % |
+| Profil 9 und Pino | Profil lehnt Training ab | ausgeschlossen |
+| Profil 19 und Bello | Katze im Haushalt, zu wenig Erfahrung | ausgeschlossen, zwei Gründe |
+| Profil 20 und Hoppel | verlangt mehr Kaninchen-Erfahrung | ausgeschlossen |
+| Profil 6 und Bruno | Bedürfnis nicht bestätigt | Prüfung offen, kein Score |
+| Profil 13 und Flocke | Kaninchen-Erfahrung fehlt | Prüfung offen, kein Score |
+
+Die beiden Grenzfälle zeigen das Verhalten an der Schwelle: ein Paar mit exakt passender
+Alleinzeit ist geeignet, 0,5 Stunden darunter ist es hart ausgeschlossen. Es gibt kein
+„ein bisschen geeignet“, das ist die Stärke der ersten Stufe.
+
+**Extremfälle** (Phase 4 der Testkampagne, 34 Tests, alle bestanden):
+
+| Fall | Verhalten |
+|---|---|
+| leeres Interessentenprofil, Tier ohne Geburtsdatum | kein Fehler, `match_prozent` ist `NULL`, Abdeckung nie unter 20 % |
+| Budget genau gleich, 1,99-fach, 2,0-fach, minimal darunter | 0,5, 0,995, 1,0, 0 |
+| `min_zeit`, `max_allein`, `min_wohnflaeche`, `monatskosten` gleich 0 | definierte Werte statt Division durch 0 |
+| Gewichtssumme 99 oder 101 | `match_prozent` ist `NULL`, keine Vorschläge |
+| fehlende Kategorie in `matching_gewichtung` | `gewichtung_vollstaendig = 0` |
+| Mindestscore 0 und 100 | exakt die erwarteten Teilmengen |
+| Entfernung ±0,1 km um die Umkreisgrenze, keine Koordinate | innen/außen korrekt, ohne Koordinate „Prüfung offen“ |
+| Verträglichkeit, alle vier Kombinationen | 1, 0,5, 0 und `NULL` wie in der Formel |
+| Vergleich Prozedur und View für alle 20 Interessenten | 0 Abweichungen, 286 Zeilen beiderseits identisch |
+
+### 13.13 Testfälle allgemein
+
+Der Testplan [context/Testfälle.md](context/Testfälle.md) hat acht Phasen. Der
+[Testbericht](docs/testbericht-extremfaelle.md) fasst sie zusammen (Stand 2026-11-29, gegen
+MySQL 8.4.13 real ausgeführt).
+
+| Phase | Gegenstand | Ergebnis |
+|---|---|---|
+| 0 | Testdaten-Infrastruktur (`sp_testdaten_generieren`, `sp_testdaten_aufraeumen`) | funktioniert, wiederholbar, ohne Reste |
+| 1 | Constraint-Grenzfälle, jede Grenze beidseitig | 46 Tests bestanden |
+| 2 | Trigger, Positiv- und Negativfall | 36 Tests bestanden |
+| 3 | Prozeduren und Funktionen | 14 Tests bestanden |
+| 4 | Matching-Extremfälle | 34 Tests bestanden |
+| 5 | Last und Skalierung | gemessen, mit Grenzen (siehe unten) |
+| 6 | Nebenläufigkeit mit echten parallelen Verbindungen | 6 Szenarien bestanden |
+| 7 | Robustheit und Sonderfälle | 32 SQL- und 7 Python-Tests bestanden |
+| 8 | Abschlussbericht | liegt vor |
+
+Insgesamt: **394 SQL-Tests und 137 pytest-Tests, 531 von 531 bestanden.** Die Aufschlüsselung
+nach Dateien steht in Abschnitt 11. Gezielte Fälle: Umlaute und Sonderzeichen überstehen den
+Roundtrip, Schaltjahr und Jahreswechsel stimmen, Massen-Updates über 1.000 Bewerbungen erzeugen
+exakt die erwarteten Benachrichtigungen, und unter Nebenläufigkeit (Reservierung, Bewerbung,
+Vermittlung, Deadlock, Mehrfachklick) entstand keine Dateninkonsistenz.
+
+**Skalierung (Phase 5):**
+
+| Datenmenge Tiere x Interessenten | Laufzeit voller Score | Bemerkung |
+|---|---|---|
+| 100 x 100 | 4,1 s | gemessen |
+| 300 x 300 | 28,1 s | gemessen |
+| 1.000 x 1.000 | 202,8 s | gemessen; Vorschlagsprozedur: 173,9 s mit 34 Treffern, 0,4 bis 0,7 s ohne Treffer |
+| 10.000 x 10.000 | abgebrochen nach über 196 s | Hochrechnung rund 5 Stunden, nicht gemessen |
+| 100.000 x 100.000 | nicht ausgeführt | Hochrechnung rund 20 Tage, nur `EXPLAIN` |
+
+Ursache: Die Views bilden pro Abfrage ein ungefiltertes `CROSS JOIN` aus Tieren und
+Interessenten, bevor gefiltert wird. Für die Demo (116 x 20) ist das unkritisch. Die
+empfohlene Betriebsgrenze steht im Testbericht, Abschnitt 7.
+
+### 13.14 Probleme
+
+Die wichtigsten Probleme und ihre Lösung (vollständige Liste: `context/ENTWICKLUNG.md`,
+Abschnitt 8):
+
+| Problem | Lösung |
+|---|---|
+| Ein Commit hatte alle Basistabellen entfernt, die Installation brach bei Skript 2 ab | Tabellen und Trigger wiederhergestellt |
+| Demodaten ließen neue Profilfelder leer, jedes Paar war „Prüfung offen“, **null Vorschläge** | Demodaten mit gewollten positiven und negativen Fällen vervollständigt |
+| Der Score hatte eine künstliche Basis (`70 + Punkte`) | entfernt, Score ist die gewichtete Summe |
+| Sechs von neun Kategorien waren nur Kopien von „geeignet“ | abgestufte Formeln je Kategorie |
+| Vorschlagsregeln waren in zwei Prozeduren, Ausgabe und Tests doppelt | eine View `matching_vorschlaege` als einzige Quelle |
+| Bezirke als Freitext: „Neukölln“, „Neukoelln“, „Neuköln“ wären drei Werte | Auswahllisten und Erkennungsfunktionen mit Tippfehlertoleranz |
+| Kollation der Datenbank kollidierte mit dem Client-Standard (Fehler 1267) | `utf8mb4_0900_ai_ci` einheitlich |
+| MySQL verweigerte `NOT NULL` auf einer Spalte im zusammengesetzten Fremdschlüssel (Fehler 1832) | Fremdschlüssel kurz entfernen, ändern, neu anlegen |
+| Nach einem Merge zeigten 16 Tiere auf Rassen eines älteren Katalogs (Fehler 1452) | Zeilen auf den richtigen Katalog umgestellt |
+| Testerwartungen mit festen Listen veralteten nach der Demodatenerweiterung | Listen aus einem echten Lauf neu übernommen |
+| Matching-Abfragen sind bei großen Datenmengen sehr langsam und ungleichmäßig | gemessen und dokumentiert, Entscheidung beim Product Owner offen |
+| keine Sperre nach falschen Passwörtern | als Sicherheitsbefund dokumentiert, Entscheidung offen |
+| Dokumentierte Zahlen veralteten laufend (z. B. 36 statt 40 Tabellen) | Zahlen aus der Datenbank abgeleitet und in der Doku nachgezogen |
+
+### 13.15 Nice-to-haves
+
+Bewusst nicht umgesetzt (Details: `team/roadmap.md` und Abschnitt 12):
+- **Performance:** Vorfilter oder Materialisierung vor dem `CROSS JOIN`, `LIMIT` und Seitenaufteilung
+  bei den Vorschlagsprozeduren
+- **Hosting:** Azure-Bereitstellung mit Container, Pipeline in drei Stufen und Backup-Konzept
+- **Sicherheit:** Sperre nach falschen Anmeldeversuchen, eigener DB-Benutzer statt `root`
+- **Matching:** weitere Festwerte (Basis 0,5, 8-Stunden-Referenz, Levenshtein-Schwellen) in
+  `matching_einstellung`, Rasse und Wohnform als Score-Kriterium prüfen
+- **Betrieb:** automatisch ablaufende Reservierungen
+- **Oberfläche:** Umkreis als Schieberegler, mehrere Fotos je Tier, besserer Farbkontrast der
+  Score-Badges
+- **Daten:** echte Tier- und Interessentendaten, bundesweite Orte mit amtlichen
+  Gemeindeschlüsseln, Prüfung aller Organisationen gegen ihre Primärquelle
+
+### 13.16 Lessons Learned und kritische Reflexion
+
+**Was wir mitnehmen:**
+1. **Eine Quelle der Wahrheit.** Als dieselben Vorschlagsregeln an vier Stellen standen, liefen
+   sie auseinander. Seit es eine View gibt, ist das Problem weg.
+2. **Regeln gehören in die Datenbank.** Trigger und Constraints schützen auch gegen Wege, an die
+   die Oberfläche nicht gedacht hat.
+3. **Nicht raten.** „Prüfung offen“ statt eines erfundenen Werts macht sichtbar, was noch
+   geklärt werden muss.
+4. **Demodaten gehören zur Qualitätssicherung.** Mit leeren Feldern gab es null Vorschläge, mit
+   gezielten Grenzfällen sieht man jede Regel einmal arbeiten.
+5. **Früh messen.** Die Skalierungsgrenze fiel erst in der Testkampagne auf, nicht beim Entwurf.
+6. **Kennzahlen aus der Quelle ableiten.** Handgepflegte Zahlen in der Doku veralten schneller
+   als der Code.
+7. **Wiederholbare Installation.** Eine feste Reihenfolge und ein Schritt, der alles neu aufbaut,
+   haben viele Fehler früh sichtbar gemacht.
+
+**Kritische Reflexion (ehrlich benennen):**
+- **Daten sind fiktiv und klein.** 116 Tiere und 20 Interessenten, 5 offene Bewerbungen, keine
+  Vermittlung. Das Matching wurde nicht an echten Vermittlungsergebnissen überprüft.
+- **Gewichte und Basis 0,5 sind Setzungen.** Sie sind nachvollziehbar und änderbar, aber nicht
+  empirisch kalibriert.
+- **Demo-Lücke:** Reptilien und Fische (16 Tiere) erscheinen nie als Vorschlag, weil kein
+  Demo-Interessent sie wünscht.
+- **Skalierung:** Für den Live-Betrieb mit wachsendem Bestand ist die jetzige View-Struktur zu
+  langsam, das ist gemessen und nicht behoben.
+- **Datenqualität der Organisationen:** alle 33 Standorte sind `zu_pruefen`, viele Koordinaten
+  fehlen, `datenstatus` wird im Matching nicht ausgewertet.
+- **Sicherheit:** Interessenten melden sich nur mit E-Mail an, Mitarbeitende ohne Sperre bei
+  falschen Passwörtern, lokal läuft die Datenbank mit `root`. Für die Demo vertretbar, für einen
+  öffentlichen Betrieb nicht.
+- **Eigene Tests:** 531 bestandene Tests belegen Konsistenz, nicht fachliche Richtigkeit; die
+  Fachlichkeit (Gewichte, Schwellen) liegt in Entscheidungen, die wir getroffen haben.
+
+### 13.17 Live-Demo
+
+**Vorbereitung (Checkliste):**
+1. MySQL läuft, Datenbank frisch installiert: Schritte 1 bis 28 aus Abschnitt 3. Nur so stimmen
+   die genannten Zahlen.
+2. `ui/.env` ist gesetzt, Demofotos sind bereitgestellt (`scripts/bilder_seed.py`).
+3. Oberfläche starten: `.venv/Scripts/python.exe -m streamlit run ui/app.py`, dann
+   <http://localhost:8501>.
+4. MySQL Workbench mit `USE paws_match;` bereithalten.
+
+**Teil A: Oberfläche (die Demo verändert Demodaten, siehe Abschluss):**
+
+| Schritt | Aktion | Erwartung |
+|---|---|---|
+| 1 | als Besucher die Galerie öffnen | Tiere mit Fotos, kein Score |
+| 2 | „Profil anlegen“, „Profil laden“ mit `profil17@example.org`, dann „Meine Matches“ | 14 Vorschläge, Teddy2 mit 85,4 % an der Spitze |
+| 3 | bei Bello „Warum passt das?“ öffnen | 83,0 %, elf Balken mit Gewichten und Datenabdeckung |
+| 4 | abmelden, `profil19@example.org` laden, Reiter „Alle Tiere“, Bello ansehen | ausgeschlossen, Katzenverträglichkeit und Erfahrung als Gründe |
+| 5 | Interessent `profil4@example.org`: „Meine Bewerbungen“, Termin für Pino bestätigen | Terminstatus wird `bestaetigt`, Benachrichtigung erscheint |
+| 6 | als `team4@example.org` (Passwort `paws2026`) „Bewerbungen & Vermittlung“: Pino reservieren, dann vermitteln | Vermittlung abgeschlossen, Nachkontrolle in 365 Tagen vorgeschlagen |
+| 7 | optional: Vermittlung als Rückgabe beenden | Pino ist wieder verfügbar, die Historie bleibt |
+| 8 | als `admin@example.org` die Seite „Matching-Einstellungen“ öffnen, Mindestscore verschieben | Vorschau zeigt sofort die neue Zahl der Vorschläge, Gewichtssumme ungleich 100 wird abgelehnt |
+
+Die Bewerbung 4 (Profil 4 auf Pino) und der zugehörige Termin sind in den Demodaten bereits
+angelegt, es muss nichts von Hand vorbereitet werden. Ein Fehlerfall zum Zeigen: Ohne
+bestätigten Termin ist der Knopf „Vermitteln“ gesperrt, und ein direkter `CALL` meldet
+„Vermittlung braucht vorher einen bestaetigten Gespraechs- oder Kennenlerntermin.“
+
+**Teil B: SQL in MySQL Workbench:**
+
 ```sql
 USE paws_match;
-CALL sp_vorschlaege_fuer_interessent(17);   -- Tiere für Profil 17
+CALL sp_vorschlaege_fuer_interessent(17);   -- Tiere für Profil 17, 14 Zeilen
 CALL sp_vorschlaege_fuer_tier(16);          -- Menschen für Bello
 SELECT tiername, eignung, ausschlussgruende
-FROM matching_score WHERE interessent_id = 19 AND tier_id = 16;   -- Begründung eines Ausschlusses
+FROM matching_score WHERE interessent_id = 19 AND tier_id = 16;      -- Begründung eines Ausschlusses
 SELECT kriterium, passung
 FROM matching_kriterien WHERE interessent_id = 17 AND tier_id = 16; -- Score-Bausteine
 SELECT * FROM bezirk_auswahl ORDER BY bezirk_id;                     -- Dropdown
-SELECT fn_bezirk_id('Neuköln', NULL), fn_bezirk_id('Prenzlauer Berg', NULL); -- 8, 3
+SELECT fn_bezirk_id('Neuköln', NULL), fn_bezirk_id('Prenzlauer Berg', NULL); -- 8 und 3
 ```
+
+Dazu die Abfragen aus 13.11 (Verteilung, Spitzenreiter, Vorschläge je Tierart).
+
+**Abschluss:** Teil A ändert Demodaten (Termin, Reservierung, Vermittlung) und damit die
+Kennzahlen. Danach die Datenbank mit den Schritten 1 bis 28 neu installieren, damit alle
+dokumentierten Zahlen wieder stimmen. Die Bilddateien bleiben erhalten.
 
 ---
 
@@ -951,6 +1769,11 @@ SELECT fn_bezirk_id('Neuköln', NULL), fn_bezirk_id('Prenzlauer Berg', NULL); --
 | Normalisierung (Text) | Vereinheitlichen einer Schreibweise, z. B. „Neukölln“ → `neukoelln` |
 | Levenshtein-Distanz | Anzahl der Tippfehler (Buchstaben einfügen, löschen, ersetzen) zwischen zwei Wörtern |
 | Alias | alternativer Name, z. B. ein Ortsteil, der zu einem Bezirk gehört |
+| AGS | Amtlicher Gemeindeschlüssel, eindeutige Nummer jeder Gemeinde in Deutschland |
+| Archivieren | Ein Tier mit Historie wird nicht gelöscht, sondern bekommt den Status `geloescht`; Bewerbungen und Vermittlungen behalten ihren Bezug |
+| Nachkontrolle | Termin, der nach einer Vermittlung automatisch vorgeschlagen wird (Standard: 365 Tage danach) |
+| Benachrichtigung | Meldung an einen Interessenten, die Trigger und Prozeduren automatisch in `benachrichtigung` schreiben |
+| Fail-closed | Sicherheitsprinzip: Fehlt eine nötige Angabe, wird blockiert statt durchgelassen |
 
 ---
 
@@ -1150,7 +1973,6 @@ Verzeichnisse und keine freie Datenbanklizenz.
 
 Für Kartendarstellungen oder Weitergabe der Geodaten ist „© OpenStreetMap-Mitwirkende“
 anzugeben und die [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) zu nennen.
-| AGS | Amtlicher Gemeindeschlüssel, eindeutige Nummer jeder Gemeinde in Deutschland |
 
 ---
 
@@ -1168,36 +1990,57 @@ Berechnung des Scores und keine zweite Stelle, an der Vermittlungsregeln stehen.
 
 | Rolle | Zugang | Bereiche |
 |---|---|---|
-| Besucher | kein Login nötig | Startseite mit dem Konzept, Tiergalerie |
-| Interessent | nur E-Mail-Adresse (kein Passwort) | Fragebogen (= Profil), eigene Matches mit Begründung, Merkliste, eigene Bewerbungen |
-| Mitarbeitende | E-Mail und Passwort | Übersicht des eigenen Standorts, Tiere verwalten, Bewerbungen, Termine, Reservieren, Vermitteln, Beenden |
-| Administration | E-Mail und Passwort | alles, dazu Gewichte, Mindestscore, Auswertung und Benutzerkonten |
+| Besucher | kein Login nötig | Startseite mit dem Konzept, Tiergalerie, Tierdetail |
+| Interessent | nur E-Mail-Adresse (kein Passwort) | zusätzlich: Meine Matches mit Begründung, Mein Profil (Fragebogen), Meine Bewerbungen, Merkliste, Meine Benachrichtigungen |
+| Mitarbeitende | E-Mail und Passwort | Übersicht des eigenen Standorts, Tiere verwalten (anlegen, bearbeiten, löschen/archivieren, Fotos), Bewerbungen und Vermittlung (Termine, Reservieren, Vermitteln, Beenden) |
+| Administration | E-Mail und Passwort | alles, dazu Matching-Einstellungen (Gewichte, Mindestscore), Auswertung sowie Konten und Stammdaten |
 
 Interessenten kommen ausdrücklich **nicht** in den internen Bereich, Mitarbeitende **nicht**
 in die Adminsicht. Jede geschützte Seite prüft das selbst (`auth.require`), nicht nur das Menü.
+Mitarbeitende sehen und ändern nur Tiere ihres eigenen Standorts; das erzwingt zusätzlich die
+Datenbank per Trigger (Abschnitt 5), die Oberfläche allein wäre dafür nicht genug.
 
 ### Wo das Matching sichtbar wird
 
 - **Meine Matches:** die Vorschläge aus `sp_vorschlaege_fuer_interessent`, jeweils mit
   Score und einem Aufklapper „Warum passt das?“ – darin die elf Teilpassungen aus
-  `matching_kriterien` als Balken, zusammen mit dem Gewicht und der Datenabdeckung.
+  `matching_kriterien` als Balken, zusammen mit dem Gewicht und der Datenabdeckung. Die
+  Ergebnisse lassen sich nach Score, Tierart, Gesundheit und Eigenschaften filtern; dieses Filtern
+  geschieht nur in der Anzeige und berechnet nichts neu.
 - **Alle Tiere:** jedes nicht vorgeschlagene Tier mit Ampel und Klartext – die Ausschlussgründe
   und offenen Prüfungen aus `matching_entscheidung`, also genau die Abfrage aus `06_ausgabe`.
 - **Admin:** Gewichte und Mindestscore lassen sich ändern; daneben steht sofort, wie viele
-  Vorschläge es mit dem neuen Wert gäbe. Eine Gewichtssumme ungleich 100 wird abgelehnt,
-  weil die Datenbank dann gar keinen Score berechnet.
+  Vorschläge es mit dem neuen Wert gäbe (aus `matching_vorschlaege_alle`). Eine Gewichtssumme
+  ungleich 100 wird abgelehnt, weil die Datenbank dann gar keinen Score berechnet.
+
+### Tierfotos und Benachrichtigungen
+
+- **Tierfotos:** Galerie und Tierdetail zeigen das Foto aus `tier_bild`, bei KI-generierten
+  Demobildern mit dem Hinweis „KI-generiertes Bild“. Mitarbeitende können Fotos hochladen,
+  ersetzen und löschen; die Oberfläche prüft den Upload und legt die Datei im Bildspeicher ab
+  (`ui/bildspeicher.py`: lokal unter `ui/static/tierfotos/` oder Azure Blob Storage, umschaltbar
+  über `BILDSPEICHER_BACKEND`). Die Datenbank speichert nur den Verweis. Die Demobilder kommen aus
+  `assets/images/animals/` und werden einmalig mit `scripts/bilder_seed.py` in den lokalen
+  Bildspeicher kopiert.
+- **Benachrichtigungen:** Interessenten haben eine eigene Seite mit allen Meldungen aus der
+  Tabelle `benachrichtigung` (Terminvorschlag, Bestätigung, Reservierung, Vermittlung, Nachkontrolle,
+  Rückgabe) und können sie als gelesen markieren. Die Meldungen entstehen in der Datenbank, die
+  Oberfläche liest nur.
 
 ### Anmeldung
 
-Die Datenbank kannte bisher keine Passwörter. Dafür gibt es ein 23. Skript,
+Die Datenbank kannte ursprünglich keine Passwörter. Dafür gibt es als Schritt 28 das Skript
 `paws_and_match/08_oberflaeche/01_benutzerkonten.sql`: eine Tabelle `benutzerkonto`
-(E-Mail, bcrypt-Hash, Rolle, Verweis auf `mitarbeiter`) und je ein Demokonto pro
-Mitarbeiter plus ein Adminkonto. Es läuft **nach** den Testskripten, die Schritte 1 bis 22
-bleiben also unberührt. Da Schritt 1 die Datenbank löscht, muss Schritt 23 nach jeder
-Neuinstallation erneut ausgeführt werden.
+(E-Mail, bcrypt-Hash, Rolle `mitarbeiter` oder `admin`, Verweis auf `mitarbeiter`) und je ein
+Demokonto pro Mitarbeiter (10) plus ein Adminkonto. Ein CHECK stellt sicher, dass Admins an keinem
+Standort hängen und Mitarbeiterkonten immer an einem. Das Skript läuft **nach** den Testskripten,
+die Schritte 1 bis 27 bleiben also unberührt. Da Schritt 1 die Datenbank löscht, muss Schritt 28
+nach jeder Neuinstallation erneut ausgeführt werden. Interessenten melden sich nur mit ihrer
+E-Mail-Adresse an (Demoprofile `profil1@example.org` bis `profil20@example.org`).
 
 Demokonten (nur für den lokalen Betrieb): `team1@example.org` bis `team10@example.org` und
-`admin@example.org`, Passwort jeweils `paws2026`.
+`admin@example.org`, Passwort jeweils `paws2026`. Eine Sitzung endet nach 20 Minuten ohne Aktivität.
+Eine Sperre nach falschen Passwörtern gibt es noch nicht (Abschnitt 12).
 
 ### Starten
 
@@ -1205,18 +2048,18 @@ Demokonten (nur für den lokalen Betrieb): `team1@example.org` bis `team10@examp
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r ui/requirements.txt
 cp ui/.env.example ui/.env        # Host, Port, Benutzer, Passwort eintragen
+.venv/Scripts/python.exe scripts/bilder_seed.py     # Demo-Tierfotos bereitstellen (lokaler Bildspeicher)
 .venv/Scripts/python.exe -m streamlit run ui/app.py
 ```
 
 Zugangsdaten stehen in `ui/.env` (nicht im Repository); die Voreinstellung passt zum
-lokalen Testserver auf Port 3399. Details, Aufbau und Konventionen: [ui/README.md](ui/README.md).
+lokalen Testserver auf Port 3399. Die App läuft dann unter <http://localhost:8501>. Das Bild-Seeding
+ist nach jedem frischen Checkout und nach Änderungen an `assets/images/animals/` einmal nötig
+(idempotent); bei `BILDSPEICHER_BACKEND=azure` entfällt es. Details, Aufbau und Konventionen:
+[ui/README.md](ui/README.md).
 
 ### Qualitätssicherung
 
-Zusätzlich zu den SQL-Tests prüfen pytest-Tests die Oberfläche
-(`.venv/Scripts/python.exe -m pytest ui/tests -q`): dass Prozedur und View dasselbe liefern,
-dass der angezeigte Score die Summe der gewichteten Teilpassungen ist, dass Profile korrekt
-gespeichert und gelöscht werden, dass der Vermittlungsprozess inklusive Schutzregeln
-funktioniert, dass jede Seite fehlerfrei lädt und dass keine Rolle in einen fremden Bereich
-kommt. Die Tests legen eigene Daten ab ID 9001 an und räumen sie wieder weg – die Demodaten
-und die SQL-Tests bleiben unverändert.
+Die pytest-Tests der Oberfläche (`.venv/Scripts/python.exe -m pytest ui/tests -q`, 137 Tests)
+stehen in [Abschnitt 11](#11-tests). Sie legen eigene Daten an und räumen sie wieder weg – die
+Demodaten und die SQL-Tests bleiben unverändert.

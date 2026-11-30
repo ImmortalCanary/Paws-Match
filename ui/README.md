@@ -24,11 +24,11 @@ cp ui/.env.example ui/.env        # Host, Port, Benutzer, Passwort anpassen
 
 Die App öffnet sich unter <http://localhost:8501>.
 
-**Voraussetzung:** Die Datenbank ist installiert (die 22 Skripte aus
-[../paws_and_match/README.md](../paws_and_match/README.md)) **und** danach einmal
-`../paws_and_match/08_oberflaeche/01_benutzerkonten.sql` (Schritt 23, legt die Anmeldekonten
-an). Skript 1 löscht die Datenbank komplett – nach jeder Neuinstallation muss Schritt 23
-deshalb erneut laufen.
+**Voraussetzung:** Die Datenbank ist installiert (die Skripte 1 bis 27 aus
+[../README.md, Abschnitt 3](../README.md#3-aufbau-des-repositories-und-installation)) **und**
+danach einmal `../paws_and_match/08_oberflaeche/01_benutzerkonten.sql` (Schritt 28, legt die
+Anmeldekonten an). Skript 1 löscht die Datenbank komplett – nach jeder Neuinstallation muss
+Schritt 28 deshalb erneut laufen.
 
 **Tierfotos (P9, Bildverwaltung):** `assets/images/animals/<tierart>/<slug>.<endung>`
 (Repo-Root) ist die dauerhaft versionierte Quelle der Demobilder. `ui/static/tierfotos/` ist
@@ -45,7 +45,7 @@ Schritt, siehe `ui/bildspeicher.py` und `ui/.env.example`.
 | Rolle | Zugang | Sieht |
 |---|---|---|
 | Besucher | kein Login | Startseite, Tiergalerie |
-| Interessent | E-Mail-Adresse, kein Passwort | zusätzlich Profil, Matches mit Begründung, eigene Bewerbungen |
+| Interessent | E-Mail-Adresse, kein Passwort | zusätzlich Profil, Matches mit Begründung, Merkliste, eigene Bewerbungen, Benachrichtigungen |
 | Mitarbeitende | E-Mail + Passwort | interne Übersicht, Tiere verwalten, Bewerbungen und Vermittlung – **keine** Adminsicht |
 | Administration | E-Mail + Passwort | alles, zusätzlich Gewichte, Mindestscore, Auswertung, Konten |
 
@@ -73,7 +73,8 @@ Passwort jeweils `paws2026`. Interessentenprofile aus den Demodaten findet man �
 - **Keine Logik doppelt.** Vorschläge kommen aus `matching_vorschlaege` bzw.
   `sp_vorschlaege_fuer_interessent` / `sp_vorschlaege_fuer_tier`. Statuswechsel laufen
   ausschließlich über `sp_reservieren`, `sp_reservierung_aufheben`, `sp_vermitteln`,
-  `sp_vermittlung_beenden`, `sp_interessent_loeschen`.
+  `sp_vermittlung_beenden`, `sp_termin_status_setzen`, `sp_interessent_loeschen`,
+  `sp_tier_loeschen` sowie `sp_tier_foto_setzen`/`sp_tier_foto_loeschen`.
 - **Fehlende Angaben bleiben NULL.** Nur so kann die Datenbank „Prüfung offen“ von
   „ausgeschlossen“ unterscheiden. Alle Ja/Nein-Felder haben deshalb eine dritte Möglichkeit.
 - **Fehlermeldungen kommen aus der Datenbank.** Was eine Prozedur per `SIGNAL` meldet, wird
@@ -95,6 +96,13 @@ Passwort jeweils `paws2026`. Interessentenprofile aus den Demodaten findet man �
 | `test_rollen.py` | Zugriffsmatrix aller Rollen, Anmeldung mit/ohne richtiges Passwort |
 | `test_seiten.py` | jede Seite läuft fehlerfrei; fremde Rollen werden abgewiesen |
 | `test_ablauf.py` | Klickpfade: Anmeldung, Galerie-Filter, Weg zum Fragebogen |
+| `test_admin.py` | Admin-Funktionen (Gewichte, Mindestscore) ändern und wiederherstellen |
+| `test_p0_meeting.py` | idempotentes Tier-Anlegen per Token, serverseitige Standortberechtigung |
+| `test_bildverwaltung.py` | Foto setzen/ersetzen/löschen, gemeinsam genutzte Bilddatei, lokaler Bildspeicher |
+| `test_bausteine.py` | reine Unit-Tests für `bausteine.py` ohne Datenbank |
+| `test_umlaute.py` | Katalogtexte und Fehlermeldungen ohne ASCII-Umlaut-Reste |
+| `test_nebenlaeufigkeit_phase6.py` | 6 Szenarien mit echten parallelen Verbindungen (Reservierung, Bewerbung, Vermittlung, Deadlock) |
+| `test_robustheit_phase7.py` | Session-Timeout, bcrypt, Sonderzeichen |
 
 Die Tests legen eigene Daten ab ID 9001 an und räumen sie wieder weg; die Demodaten bleiben
 unverändert. Ohne laufende Datenbank oder ohne Demodaten überspringen sie sich selbst.

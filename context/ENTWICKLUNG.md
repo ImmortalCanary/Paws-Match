@@ -1,7 +1,7 @@
 # ENTWICKLUNG.md – Developer handover
 
 Audience: new contributors working in this repo.
-Human-facing documentation: [../README.md](../README.md). Install order: [../paws_and_match/README.md](../paws_and_match/README.md).
+Human-facing documentation: [../README.md](../README.md). Install order: [../README.md, section 3](../README.md#3-aufbau-des-repositories-und-installation).
 
 ## 1. What we are building
 
@@ -35,7 +35,7 @@ Goals:
 - **Booleans:** `BOOLEAN` + `CHECK (col IN (0, 1))`. Logic compares with `= 1` / `= 0`;
   `NULL` means "unknown" and is handled explicitly.
 - **Files** are numbered and executed in the exact order listed in
-  `paws_and_match/README.md`, in **one session** (Workbench or `mysql` CLI). If you add or
+  `README.md` section 3, in **one session** (Workbench or `mysql` CLI). If you add or
   rename a file, update that list (the verification step parses it).
 - **Idempotency:** step 1 runs `DROP DATABASE IF EXISTS paws_match` (full reinstall).
   Views: `CREATE OR REPLACE VIEW`. Procedures: `DROP PROCEDURE IF EXISTS` first.
@@ -47,9 +47,8 @@ Goals:
 ## 3. Repository layout
 
 ```
-README.md                         human documentation (tables, algorithm, presentation material)
+README.md                         human documentation (tables, algorithm, install order, tests, UI, presentation material)
 context/ENTWICKLUNG.md             this file
-paws_and_match/README.md          install order + short technical notes
 paws_and_match/01_grundlage/      DB, location model (bundesland/ort/bezirk + zone/distance functions),
                                   base tables, triggers, master data
 paws_and_match/02_profil_ergaenzungen/  profile extensions (9 tables + ALTER tier/interessent)
