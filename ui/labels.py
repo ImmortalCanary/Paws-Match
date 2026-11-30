@@ -267,6 +267,11 @@ _WOERTER = {
     # Lasttest-Infrastruktur) - von QA per
     # test_umlaute.py::test_signal_meldungen_ohne_ascii_umlaut_reste gefunden.
     "uebersteigen": "übersteigen",
+    # Neue SIGNAL-Texte aus 02_profil_ergaenzungen/03_tierart_grenzwerte_anlegen.sql
+    # (trg_tier_gewicht_alter_pruefen_insert/_update, AP7 Plausibilitaetsgrenzen).
+    "ueberschreitet": "überschreitet",
+    "zulaessige": "zulässige",
+    "ausserhalb": "außerhalb",
 }
 
 _MUSTER = re.compile(r"\b(" + "|".join(sorted(_WOERTER, key=len, reverse=True)) + r")\b", re.IGNORECASE)

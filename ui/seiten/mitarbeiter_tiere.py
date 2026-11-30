@@ -31,6 +31,20 @@ _ERLAUBTE_BILDFORMATE = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "imag
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
 
+def _vor_jahren(jahre: int) -> dt.date:
+    """Datum vor `jahre` Jahren - fuer die tierartabhaengige Geburtsdatum-Untergrenze (AP7).
+
+    Reine Anzeige-/Vorab-Hilfe, keine Fachlogik: die verbindliche Pruefung liegt im Trigger auf
+    `tier` (siehe queries.grenzwerte). Faengt den 29. Februar ab, falls das Zieljahr diesen Tag
+    nicht kennt.
+    """
+    heute = dt.date.today()
+    try:
+        return heute.replace(year=heute.year - jahre)
+    except ValueError:
+        return heute.replace(month=2, day=28, year=heute.year - jahre)
+
+
 def _bild_validieren(datei: Any) -> tuple[bytes, str] | None:
     """Prueft ein hochgeladenes Foto wirklich inhaltlich. Gibt (inhalt, content_type) zurueck,
     wenn gueltig - zeigt sonst selbst einen st.error und gibt None zurueck. Reine
@@ -298,24 +312,17 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
     if tier_id is None and token_schluessel not in st.session_state:
         st.session_state[token_schluessel] = uuid.uuid4().hex
 
-    # Alle Katalog-/Stammdaten vor dem Formular laden, damit ein DB-Fehler hier verstaendlich
-    # abgefangen werden kann, statt das Formular halb aufgebaut abstuerzen zu lassen.
+    # Katalog-/Stammdaten, die nicht von der gewaehlten Tierart abhaengen, vor dem Formular
+    # laden, damit ein DB-Fehler hier verstaendlich abgefangen werden kann, statt das Formular
+    # halb aufgebaut abstuerzen zu lassen.
     try:
         rohdaten: dict[str, Any] = queries.tier_rohdaten(tier_id) if tier_id else {}
         tierarten = queries.tierarten()
-        alle_rassen = [
-            {"id": r["id"], "name": f"{r['tierart']}: {r['name']}"} for r in queries.rassen()
-        ]
         groessen = queries.groessen()
         pflegeaufwaende = queries.pflegeaufwaende()
         standorte = queries.standorte()
         charakterzuege = queries.charakterzuege()
         beduerfnisse = queries.beduerfnisse()
-        # Tierartspezifisch gefiltert (AP6): wie bei der Rasse oben wirkt eine Aenderung der
-        # Tierart im selben Formular erst nach dem Speichern (Streamlit-Formulare werten alle
-        # Felder erst beim Absenden aus) - die Liste richtet sich deshalb nach der zuletzt
-        # gespeicherten/vorausgewaehlten Tierart, nicht nach einer Live-Auswahl.
-        gesundheitsmerkmale = queries.gesundheitsmerkmale(rohdaten.get("tierart_id"))
         tier_charakter_ids = (
             [e["id"] for e in queries.tier_charakter(tier_id)] if tier_id else []
         )
@@ -330,6 +337,69 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
         bausteine.fehler_anzeigen(fehler)
         return
 
+    # Tierart bewusst AUSSERHALB des Formulars (AP6/AP7): st.form wertet alle Felder erst beim
+    # Absenden aus - eine Tierart-Aenderung koennte die Rasse-/Gesundheitsmerkmal-Liste oder die
+    # Gewichts-/Altersgrenzen unten sonst nie im selben Durchlauf filtern. Hier, ausserhalb des
+    # Formulars, loest jede Auswahl sofort einen Rerun aus, der neue Wert steht direkt im
+    # selben Durchlauf zur Verfuegung.
+    tierart_key = f"tierart_{tier_id}"
+    tierart_vorher_key = f"{tierart_key}_vorher"
+    vorherige_tierart_id = st.session_state.get(tierart_vorher_key, rohdaten.get("tierart_id"))
+    gewaehlte_tierart_id = formulare.auswahl(
+        "Tierart", tierarten, rohdaten.get("tierart_id"), leer_text="Bitte wählen",
+        hilfe="Bestimmt unten die wählbare Rasse sowie die Gewichts-/Altersgrenzen.",
+        key=tierart_key,
+    )
+    if gewaehlte_tierart_id != vorherige_tierart_id:
+        # Tierart gewechselt: eine zuvor gewaehlte Rasse bzw. bereits bestaetigte
+        # Gesundheitsmerkmale koennten zur neuen Tierart nicht mehr passen (die gefilterte
+        # Liste veraendert sich) - beide Widgets starten deshalb mit der neuen Liste frisch,
+        # statt eine jetzt moeglicherweise gar nicht mehr angebotene alte Auswahl stehen zu
+        # lassen.
+        st.session_state.pop(f"rasse_{tier_id}", None)
+        st.session_state.pop(f"ge_{tier_id}", None)
+    st.session_state[tierart_vorher_key] = gewaehlte_tierart_id
+    tierart_name = next((t["name"] for t in tierarten if t["id"] == gewaehlte_tierart_id), None)
+
+    try:
+        alle_rassen_roh = (
+            queries.rassen(gewaehlte_tierart_id) if gewaehlte_tierart_id else queries.rassen()
+        )
+        gesundheitsmerkmale = queries.gesundheitsmerkmale(gewaehlte_tierart_id)
+        grenzwerte = queries.grenzwerte(gewaehlte_tierart_id)
+    except db.DatenbankFehler as fehler:
+        bausteine.fehler_anzeigen(fehler)
+        return
+    alle_rassen = (
+        [{"id": r["id"], "name": r["name"]} for r in alle_rassen_roh]
+        if gewaehlte_tierart_id
+        else [{"id": r["id"], "name": f"{r['tierart']}: {r['name']}"} for r in alle_rassen_roh]
+    )
+    # Grenzwerte (AP7, tierartabhaengige Plausibilitaet): reine Vorab-Anzeige, die verbindliche
+    # Pruefung liegt im Trigger auf `tier`. Ohne gewaehlte Tierart oder ohne hinterlegte Zeile
+    # (z. B. waehrend einer noch nicht abgeschlossenen Migration) gelten unveraendert die
+    # bisherigen, grosszuegigen Vorgaben als Fallback.
+    gewicht_maximum = (
+        float(grenzwerte["max_gewicht_kg"])
+        if grenzwerte and grenzwerte.get("max_gewicht_kg") is not None
+        else 200.0
+    )
+    geburtsdatum_minimum = (
+        _vor_jahren(int(grenzwerte["max_alter_jahre"]))
+        if grenzwerte and grenzwerte.get("max_alter_jahre") is not None
+        else dt.date(1990, 1, 1)
+    )
+    # Verteidigung gegen Bestandsdaten ausserhalb der neuen, engeren Grenze (z. B. ein vor
+    # Einfuehrung der Grenzwerttabelle gespeichertes Tier): st.date_input/number_input werfen
+    # sonst eine Ausnahme, wenn der gespeicherte Wert ausserhalb von min_value/max_value liegt -
+    # das darf ein bestehendes Bearbeiten-Formular nie zum Absturz bringen.
+    vorhandenes_geburtsdatum = rohdaten.get("geburtsdatum")
+    if vorhandenes_geburtsdatum and vorhandenes_geburtsdatum < geburtsdatum_minimum:
+        geburtsdatum_minimum = vorhandenes_geburtsdatum
+    vorhandenes_gewicht = rohdaten.get("gewicht_kg")
+    if vorhandenes_gewicht is not None and float(vorhandenes_gewicht) > gewicht_maximum:
+        gewicht_maximum = float(vorhandenes_gewicht)
+
     daten: dict[str, Any] = {}
 
     with st.form(f"tier_{tier_id or 'neu'}"):
@@ -339,15 +409,20 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
             spalte_a, spalte_b = st.columns(2)
             with spalte_a:
                 daten["name"] = st.text_input("Name", value=rohdaten.get("name") or "")
-                daten["tierart_id"] = formulare.auswahl(
-                    "Tierart", tierarten, rohdaten.get("tierart_id"), leer_text="Bitte wählen")
-                # Alle Rassen mit Tierart davor: die Auswahl oben wirkt erst nach dem
-                # Speichern, und die Datenbank prueft ohnehin, dass beides zusammenpasst.
+                daten["tierart_id"] = gewaehlte_tierart_id
+                st.caption(
+                    f"Tierart: {labels.mit_umlauten(tierart_name)}" if tierart_name
+                    else "Tierart: oben auswählen"
+                )
+                # Rasse-Liste folgt oben live der gewaehlten Tierart (AP6/AP7 - siehe Auswahl
+                # vor dem Formular). Die Datenbank prueft zusaetzlich, dass beides zusammenpasst
+                # (zusammengesetzter Fremdschluessel fk_tier_rasse).
                 # Pflichtfeld (AP7, tier.rasse_id ist NOT NULL) - "Mischling"/"unbekannte Art"
                 # steht als Katalogeintrag je Tierart zur Verfuegung, wenn keine genaue Rasse
                 # bekannt ist; es gibt also immer eine fachlich passende Auswahl.
                 daten["rasse_id"] = formulare.auswahl(
-                    "Rasse", alle_rassen, rohdaten.get("rasse_id"), leer_text="Bitte wählen")
+                    "Rasse", alle_rassen, rohdaten.get("rasse_id"), leer_text="Bitte wählen",
+                    key=f"rasse_{tier_id}")
                 daten["groesse_id"] = formulare.auswahl(
                     "Größe", groessen, rohdaten.get("groesse_id"))
                 daten["pflegeaufwand_id"] = formulare.auswahl(
@@ -375,7 +450,9 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
                     daten["standort_id"] = eigener_standort_id
                 daten["geburtsdatum"] = st.date_input(
                     "Geburtsdatum", value=rohdaten.get("geburtsdatum"),
-                    min_value=dt.date(1990, 1, 1), max_value=dt.date.today(), format="DD.MM.YYYY")
+                    min_value=geburtsdatum_minimum, max_value=dt.date.today(), format="DD.MM.YYYY",
+                    help="Die früheste zulässige Angabe richtet sich nach der oben gewählten "
+                         "Tierart.")
                 daten["geburt_geschaetzt"] = 1 if st.checkbox(
                     "Geburtsdatum geschätzt", value=bool(rohdaten.get("geburt_geschaetzt"))) else 0
                 daten["geschlecht"] = st.selectbox(
@@ -384,7 +461,9 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
                         rohdaten.get("geschlecht") or "unbekannt"),
                     format_func=lambda w: labels.GESCHLECHT[w])
                 daten["gewicht_kg"] = formulare.zahl(
-                    "Gewicht in kg", rohdaten.get("gewicht_kg"), maximum=200.0, schritt=0.5)
+                    "Gewicht in kg", rohdaten.get("gewicht_kg"), maximum=gewicht_maximum,
+                    schritt=0.5,
+                    hilfe="Die Obergrenze richtet sich nach der oben gewählten Tierart.")
             daten["beschreibung"] = st.text_area(
                 "Beschreibung", value=rohdaten.get("beschreibung") or "")
 

@@ -81,6 +81,13 @@ Passwort jeweils `paws2026`. Interessentenprofile aus den Demodaten findet man �
   unverändert angezeigt; CHECK- und Schlüsselverletzungen werden in einen Satz übersetzt
   (`db.verstaendlicher_fehler`).
 - **Umlaute nur in der Oberfläche.** Die SQL-Dateien bleiben bei der Konvention `ae/oe/ue/ss`.
+- **Tierart zuerst, live.** Im Tier-Formular (`seiten/mitarbeiter_tiere.py`) steht die
+  Tierart-Auswahl bewusst außerhalb des `st.form` (Formulare werten Felder erst beim Absenden
+  aus) – erst dadurch kann die Rasse-Liste sofort auf die gewählte Tierart gefiltert werden
+  (`queries.rassen(tierart_id)`), ebenso die Gesundheitsmerkmal-Liste sowie die angezeigten
+  Gewichts-/Geburtsdatum-Grenzen (`queries.grenzwerte`, Tabelle `tierart_grenzwert`). Ohne
+  gewählte Tierart bzw. ohne hinterlegte Grenzwertzeile gelten großzügige Standardwerte als
+  Fallback – verbindlich geprüft wird in jedem Fall erst in der Datenbank (Trigger/FK).
 
 ## Tests
 

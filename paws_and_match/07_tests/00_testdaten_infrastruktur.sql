@@ -149,8 +149,14 @@ BEGIN
                 st.standort_id,
                 ((z.n - 1) MOD 7) + 1 AS v_tierart_id,
                 CONCAT('Testtier ', z.n),
+                -- Altersspanne je Tierart auf hoechstens 15 Jahre gedeckelt, UND nie ueber die
+                -- jeweilige Obergrenze aus tierart_grenzwert hinaus (02_profil_ergaenzungen/
+                -- 03_tierart_grenzwerte_anlegen.sql, trg_tier_gewicht_alter_pruefen_insert) -
+                -- sonst wuerden z. B. Meerschweinchen (max_alter_jahre=12) mit der alten pauschalen
+                -- 15-Jahre-Spanne gelegentlich den neuen Trigger verletzen. COALESCE faengt den
+                -- Fall ab, dass fuer eine Tierart (noch) keine Zeile in tierart_grenzwert steht.
                 CASE WHEN MOD(z.n, 7) = 0 THEN NULL
-                     ELSE DATE_SUB(CURDATE(), INTERVAL FLOOR(RAND() * 15 * 365) DAY) END,
+                     ELSE DATE_SUB(CURDATE(), INTERVAL FLOOR(RAND() * LEAST(COALESCE(g.max_alter_jahre, 15), 15) * 365) DAY) END,
                 IF(MOD(z.n, 13) = 0, 1, 0),
                 ELT(MOD(z.n, 3) + 1, 'weiblich', 'maennlich', 'unbekannt'),
                 CASE ((z.n - 1) MOD 7) + 1
@@ -184,6 +190,7 @@ BEGIN
             JOIN tmp_td_standort st ON st.rn = ((z.n - 1) MOD v_cnt_standort) + 1
             JOIN tmp_td_rasse r ON r.tierart_id = ((z.n - 1) MOD 7) + 1
                                AND r.rn = ((z.n - 1) MOD r.cnt) + 1
+            LEFT JOIN tierart_grenzwert g ON g.tierart_id = ((z.n - 1) MOD 7) + 1
             WHERE z.n <= v_tiere;
             SET @pm_ist_admin = NULL;
 

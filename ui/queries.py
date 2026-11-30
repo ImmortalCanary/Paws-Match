@@ -85,6 +85,28 @@ def gesundheitsmerkmale(tierart_id: int | None = None) -> list[dict[str, Any]]:
     )
 
 
+def grenzwerte(tierart_id: int | None) -> dict[str, Any] | None:
+    """Tierartspezifische Plausibilitaetsgrenzen (max. Gewicht/Alter) aus `tierart_grenzwert`.
+
+    Reine Anzeige-/Vorab-Hilfe fuer die Oberflaeche (AP7) - die eigentliche, verbindliche
+    Pruefung bleibt in Trigger(n) auf `tier`. Gibt None zurueck, wenn keine Tierart gewaehlt
+    ist, keine Zeile fuer diese Tierart existiert, oder die Tabelle (z. B. waehrend einer noch
+    nicht abgeschlossenen Migration) noch gar nicht existiert - in all diesen Faellen faellt
+    der Aufrufer auf generische Vorgaben zurueck, das ist kein Fehler.
+    """
+    if tierart_id is None:
+        return None
+    try:
+        return eine_zeile(
+            "SELECT max_gewicht_kg, max_alter_jahre FROM tierart_grenzwert WHERE tierart_id = %s",
+            [tierart_id],
+        )
+    except DatenbankFehler as fehler:
+        if getattr(fehler.original, "errno", None) == 1146:  # Tabelle existiert (noch) nicht
+            return None
+        raise
+
+
 def bezirke() -> list[dict[str, Any]]:
     """Dropdown aus der vorhandenen View bezirk_auswahl (nur freigeschaltete Orte)."""
     return abfrage(

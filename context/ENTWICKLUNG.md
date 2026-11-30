@@ -51,7 +51,7 @@ README.md                         human documentation (tables, algorithm, instal
 context/ENTWICKLUNG.md             this file
 paws_and_match/01_grundlage/      DB, location model (bundesland/ort/bezirk + zone/distance functions),
                                   base tables, triggers, master data
-paws_and_match/02_profil_ergaenzungen/  profile extensions (9 tables + ALTER tier/interessent)
+paws_and_match/02_profil_ergaenzungen/  profile extensions (10 tables + ALTER tier/interessent)
 paws_and_match/03_demo_daten/     organization directory + fictional demo data (116 animals, 20 adopters;
                                   100 from the tested Phase 5 batch + 16 reptiles/fish added in P6-1)
 paws_and_match/04_matching/       views: matching_entscheidung, matching_kriterien,
@@ -67,8 +67,8 @@ paws_and_match/07_tests/          self-asserting tests in build order: 01 locati
                                   03 procedures (114)
 ```
 
-Database objects after install: **39 tables, 7 views, 11 procedures, 5 functions, 16 triggers**
-(2026-11-29, `tier_bild` table/triggers + `sp_tier_foto_setzen`/`sp_tier_foto_loeschen`, see 8f)
+Database objects after install: **40 tables, 7 views, 11 procedures, 5 functions, 18 triggers**
+(2026-11-30, `tierart_grenzwert` table/triggers, see 8g)
 (core objects only; the optional `08_oberflaeche/01_benutzerkonten.sql` adds one more table,
 `benutzerkonto`, not counted here).
 
@@ -205,6 +205,9 @@ must be confirmed by the adopter (`interessent_beduerfnis.bestaetigt = 1`), othe
   - age-based sub-score uses `CURDATE()`; demo age wishes are wide so results stay stable.
   - demo districts are given in varied spellings and must resolve: profiles 7/9/13/16/19 ->
     Pankow/Neukoelln/Spandau/Mitte/Neukoelln; 12 Berlin districts, 16 Bundeslaender.
+- ID gaps after deleted rows (test leftovers or manual trying-out) are expected and not
+  backfilled; `AUTO_INCREMENT` just ends up at `MAX(id)+1`. Run `scripts/reset_demo.sh`
+  once before a deployment/demo to clear test leftovers and AUTO_INCREMENT drift.
 
 ## 7. Running locally (Windows, as used in this project)
 
@@ -448,6 +451,44 @@ Supersedes/extends 8e (not a correction of it - the 8e state was deliberately in
 - `ui/bausteine.py`'s `foto_url_gueltig()`/local-prefix validation and the "KI-generiertes Bild"
   badge (8e) are superseded by the Frontend Engineer's `bildspeicher.py` abstraction and
   `tier_bild.ist_ki_generiert`-driven badge (see `docs/image-management-plan.md` Abschnitt 5).
+
+## 8g. Change log (2026-11-30): tierart-specific weight/age plausibility check
+
+Follows `docs/bericht-ids-rassen-plausibilitaet.md` section 4 (Product Owner-approved analysis,
+branch `fix/ids-rassen-plausibilitaet`). Before this, `tier.gewicht_kg` only had
+`ck_tier_gewicht CHECK (gewicht_kg > 0)` (no upper bound) and `tier.geburtsdatum` had no
+constraint at all - a 200 kg fish or a 90-year-old bird would not have been rejected.
+
+- New table `tierart_grenzwert(tierart_id INT PRIMARY KEY REFERENCES tierart(id),
+  max_gewicht_kg DECIMAL(6,2), max_alter_jahre INT)`, with two new `CHECK`s
+  (`ck_tierart_grenzwert_gewicht`/`_alter`, both `> 0`)
+  (`02_profil_ergaenzungen/03_tierart_grenzwerte_anlegen.sql`, new step, after the two existing
+  profile-extension files and before `03_demo_daten` - placed here rather than in
+  `01_grundlage/03_tabellen_anlegen.sql` because `01_grundlage` runs before `02_profil_ergaenzungen`
+  and the trigger below needs `tierart_grenzwert` to already exist). CHECK constraints cannot read
+  another table, so a belated upper bound on `gewicht_kg` alone would not have been enough for a
+  per-species limit - this needed a trigger either way, same reasoning as
+  `trg_tier_standort_pruefen_insert`/`_update`.
+- New trigger pair `trg_tier_gewicht_alter_pruefen_insert`/`_update` on `tier` (same file): checks
+  `gewicht_kg`/`geburtsdatum` only when set (both stay optional, not made `NOT NULL`) against the
+  row in `tierart_grenzwert` for `tierart_id`; `geburtsdatum` in the future is rejected regardless
+  of species. Exactly at the limit is valid, one unit above is rejected (`>`, not `>=`). If a
+  `tierart_id` has no row in `tierart_grenzwert` (not currently possible, all 7 types are seeded),
+  the trigger fails open for that one check rather than blocking the insert/update - a deliberate
+  difference from the fail-closed location trigger, because this is a plausibility check, not an
+  authorization check.
+- Seed values (provisional, team confirmation pending - see `team/decisions.md`): Hund 100 kg/30 J.,
+  Katze 15/30, Kaninchen 12/15, Meerschweinchen 5/12, Vogel 5/90, Reptil 60/100, Fisch 25/50.
+  Meerschweinchen was raised from the originally proposed 3 kg to 5 kg after a live test run
+  found three "Bestand" demo animals (IDs 4/9/14) using a generic `gewicht_kg=5` placeholder
+  shared across all five species in that batch - per the task's own rule, a demo-data/limit
+  conflict is resolved by adjusting the limit, not the demo data, so the limit was raised and
+  `03_demo_daten/01_demo_profile.sql` stayed untouched. All 116 demo animals pass comfortably
+  against the limits above.
+- Out of scope for this change (handed to other roles/Product Owner per the same report): the UI's
+  flat 200 kg / since-1990 bounds (Frontend Engineer, needs a per-tierart query), the breed-dropdown
+  form-filtering bug and the AUTO_INCREMENT test-fixture drift (both unrelated findings from the
+  same analysis).
 
 ## 9. Known gaps / ideas (not implemented, ask before doing)
 

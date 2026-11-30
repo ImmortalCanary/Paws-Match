@@ -1490,6 +1490,111 @@ SELECT 'Phase 7 Aufraeumen vollstaendig: keine Reste >= 957000 in allen betroffe
   + (SELECT COUNT(*) FROM tierheim WHERE id >= 957000) = 0;
 
 -- =====================================================================================
+-- Phase 11 (AP7, docs/bericht-ids-rassen-plausibilitaet.md Abschnitt 3.2/4): tierartspezifische
+-- Plausibilitaetsgrenzen (trg_tier_gewicht_alter_pruefen_insert, 02_profil_ergaenzungen/
+-- 03_tierart_grenzwerte_anlegen.sql) und Rasse/Tierart-Mismatch (bestehender fk_tier_rasse).
+-- IDs ab 958001 - eigener Unterbereich, getrennt von allen vorherigen Bereichen dieser Datei
+-- (950xxx/955xxx/956xxx/957xxx) und von sp_testdaten_generieren (900001+). Alle Tiere nutzen
+-- vorhandene Demo-Standorte/-Rassen (kein eigener Standort/Tierheim noetig), daher reicht ein
+-- einfaches DELETE je Block statt des Pruefsummen-Musters aus Phase 7.
+-- =====================================================================================
+SET @pm_ist_admin = 1;
+
+-- -------------------------------------------------------------------------------------
+-- Fisch (tierart_id=7, max_gewicht_kg=25.00/max_alter_jahre=50): Gewicht exakt an der Grenze
+-- gueltig, knapp darueber ungueltig; Alter exakt an der Grenze gueltig, 1 Tag darueber ungueltig
+-- (tagesgenau seit dem P11-4-Fix, siehe unten).
+-- -------------------------------------------------------------------------------------
+CALL test_erwarte_erfolg('P11 Fisch: Gewicht exakt an der Obergrenze (25.00 kg) gueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, gewicht_kg) VALUES (958001, 1, 7, 55, ''P11 Fisch Gewicht 25'', 25.00)');
+CALL test_erwarte_fehler('P11 Fisch: Gewicht 0,01 kg ueber der Obergrenze (25,01 kg) ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, gewicht_kg) VALUES (958002, 1, 7, 55, ''P11 Fisch Gewicht 25.01'', 25.01)',
+    'Gewicht ueberschreitet die zulaessige Obergrenze');
+CALL test_erwarte_erfolg('P11 Fisch: Geburtsdatum exakt 50 Jahre alt gueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958003, 1, 7, 55, ''P11 Fisch Alter 50'', DATE_SUB(CURDATE(), INTERVAL 50 YEAR))');
+CALL test_erwarte_fehler('P11 Fisch: Geburtsdatum 51 Jahre alt ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958004, 1, 7, 55, ''P11 Fisch Alter 51'', DATE_SUB(CURDATE(), INTERVAL 51 YEAR))',
+    'Geburtsdatum liegt ausserhalb der plausiblen Altersspanne');
+-- Urspruenglich dokumentierte diese Stelle eine Jahres-Granularitaet-Luecke (TIMESTAMPDIFF(YEAR)
+-- liess ein Geburtsdatum 1 Tag vor der exakten Grenze faelschlich durch) - QA-Fund vom
+-- 2026-11-30, siehe team/tasks.md P11-4. Auf Anweisung des Team Lead von db-grenzwerte behoben:
+-- der Altersvergleich nutzt jetzt `geburtsdatum < DATE_SUB(CURDATE(), INTERVAL max_alter_jahre
+-- YEAR)` statt TIMESTAMPDIFF, das ist echt tagesgenau. Dieser Test ist deshalb jetzt der
+-- erwartete Ablehnungsfall (vorher war das genau umgekehrt test_erwarte_erfolg).
+CALL test_erwarte_fehler('P11 Fisch: Geburtsdatum 1 Tag vor der exakten 50-Jahre-Marke ungueltig (Tagesgenauigkeit seit dem P11-4-Fix)',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958005, 1, 7, 55, ''P11 Fisch Alter 50 plus 1 Tag'', DATE_SUB(DATE_SUB(CURDATE(), INTERVAL 50 YEAR), INTERVAL 1 DAY))',
+    'Geburtsdatum liegt ausserhalb der plausiblen Altersspanne');
+
+DELETE FROM tier WHERE id BETWEEN 958001 AND 958005;
+
+-- -------------------------------------------------------------------------------------
+-- Zweite Tierart: Hund (tierart_id=1, max_gewicht_kg=100.00/max_alter_jahre=30), gleiches Muster.
+-- -------------------------------------------------------------------------------------
+CALL test_erwarte_erfolg('P11 Hund: Gewicht exakt an der Obergrenze (100.00 kg) gueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, gewicht_kg) VALUES (958011, 1, 1, 1, ''P11 Hund Gewicht 100'', 100.00)');
+CALL test_erwarte_fehler('P11 Hund: Gewicht 0,01 kg ueber der Obergrenze (100,01 kg) ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, gewicht_kg) VALUES (958012, 1, 1, 1, ''P11 Hund Gewicht 100.01'', 100.01)',
+    'Gewicht ueberschreitet die zulaessige Obergrenze');
+CALL test_erwarte_erfolg('P11 Hund: Geburtsdatum exakt 30 Jahre alt gueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958013, 1, 1, 1, ''P11 Hund Alter 30'', DATE_SUB(CURDATE(), INTERVAL 30 YEAR))');
+CALL test_erwarte_fehler('P11 Hund: Geburtsdatum 1 Tag vor der exakten 30-Jahre-Marke ungueltig (Tagesgenauigkeit seit dem P11-4-Fix)',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958014, 1, 1, 1, ''P11 Hund Alter 30 plus 1 Tag'', DATE_SUB(DATE_SUB(CURDATE(), INTERVAL 30 YEAR), INTERVAL 1 DAY))',
+    'Geburtsdatum liegt ausserhalb der plausiblen Altersspanne');
+
+DELETE FROM tier WHERE id BETWEEN 958011 AND 958014;
+
+-- -------------------------------------------------------------------------------------
+-- Geburtsdatum = morgen wird fuer jede der 7 Tierarten abgelehnt (tierartunabhaengige Zukunfts-
+-- pruefung, greift bereits bevor die tierartspezifische Grenze ueberhaupt nachgeschlagen wird).
+-- -------------------------------------------------------------------------------------
+CALL test_erwarte_fehler('P11 Morgen/Hund: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958021, 1, 1, 1, ''P11 Morgen Hund'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+CALL test_erwarte_fehler('P11 Morgen/Katze: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958022, 1, 2, 14, ''P11 Morgen Katze'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+CALL test_erwarte_fehler('P11 Morgen/Kaninchen: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958023, 1, 3, 25, ''P11 Morgen Kaninchen'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+CALL test_erwarte_fehler('P11 Morgen/Meerschweinchen: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958024, 1, 4, 34, ''P11 Morgen Meerschweinchen'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+CALL test_erwarte_fehler('P11 Morgen/Vogel: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958025, 1, 5, 42, ''P11 Morgen Vogel'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+CALL test_erwarte_fehler('P11 Morgen/Reptil: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958026, 1, 6, 51, ''P11 Morgen Reptil'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+CALL test_erwarte_fehler('P11 Morgen/Fisch: Geburtsdatum = morgen ungueltig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, geburtsdatum) VALUES (958027, 1, 7, 55, ''P11 Morgen Fisch'', DATE_ADD(CURDATE(), INTERVAL 1 DAY))',
+    'Geburtsdatum darf nicht in der Zukunft liegen');
+
+-- -------------------------------------------------------------------------------------
+-- gewicht_kg/geburtsdatum = NULL bleiben weiterhin zulaessig (optionale Felder, Trigger prueft
+-- nur wenn gesetzt).
+-- -------------------------------------------------------------------------------------
+CALL test_erwarte_erfolg('P11: gewicht_kg und geburtsdatum NULL bleiben zulaessig',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name, gewicht_kg, geburtsdatum) VALUES (958031, 1, 1, 1, ''P11 Hund NULL'', NULL, NULL)');
+
+DELETE FROM tier WHERE id IN (958021,958022,958023,958024,958025,958026,958027,958031);
+
+-- -------------------------------------------------------------------------------------
+-- Rasse/Tierart-Mismatch: direkter INSERT mit nicht zusammenpassendem rasse_id/tierart_id wird
+-- vom bestehenden zusammengesetzten Fremdschluessel fk_tier_rasse abgelehnt (kein neuer Code,
+-- Regressionstest fuer den in docs/bericht-ids-rassen-plausibilitaet.md Abschnitt 3.1 bestaetigt
+-- weiterhin intakten DB-Schutz).
+-- -------------------------------------------------------------------------------------
+CALL test_erwarte_fehler('P11 Rasse/Tierart-Mismatch: Hund mit Katzenrasse wird von fk_tier_rasse abgelehnt',
+    'INSERT INTO tier (id, standort_id, tierart_id, rasse_id, name) VALUES (958041, 1, 1, 14, ''P11 Mismatch Hund Katzenrasse'')',
+    'fk_tier_rasse');
+
+INSERT INTO test_ergebnis (testfall, erwartet, ist, bestanden)
+SELECT 'P11 Aufraeumen vollstaendig: keine Reste >= 958000 in tier', '0', CONCAT(COUNT(*)), COUNT(*) = 0
+FROM tier WHERE id >= 958000;
+
+SET @pm_ist_admin = NULL;
+
+-- =====================================================================================
 -- Zusammenfassung (gleiches Muster wie in den drei originalen Testdateien).
 -- =====================================================================================
 SELECT * FROM test_ergebnis ORDER BY nr;
