@@ -73,7 +73,7 @@ nachvollziehbaren Matching können die Mitarbeitenden gezielt die richtigen Leut
 | Rassenkatalog / Tierfotos | 73 Rassen / 58 von 116 Tieren mit Foto (KI-generierte Demobilder, Tabelle `tier_bild`) |
 | Demo: geprüfte Tier-Mensch-Paare | 2.320 (116 × 20, `matching_entscheidung`): 286 geeignet, 72 Prüfung offen, 1.962 ausgeschlossen |
 | Demo: Vorschläge | 286 (`matching_vorschlaege`, an der laufenden Datenbank gemessen am 2026-11-30) |
-| Automatische Tests | 62 Orts- + 56 Matching- + 114 Prozedur- + 162 Extrem-/Randfall-Tests (SQL, zusammen 394) + 137 pytest-Tests = 531, alle bestanden (Testbericht, Stand 2026-11-29) |
+| Automatische Tests | 62 Orts- + 56 Matching- + 114 Prozedur- + 181 Extrem-/Randfall-Tests (SQL, zusammen 413) + 141 pytest-Tests = 554, alle bestanden (QA-Vollverifikation, Stand 2026-11-30) |
 | Ziel-/Testsystem | MySQL Community Server 8.4.13; Vollinstallation zweimal hintereinander (Idempotenz) zuletzt am 2026-11-29 fehlerfrei verifiziert |
 
 ---
@@ -100,11 +100,11 @@ paws_and_match/
   08_oberflaeche/            <- optional: Anmeldekonten für die Oberfläche
 ```
 
-**Datenbankinstallation:** Die 27 SQL-Dateien aus der Tabelle unten in genau dieser Reihenfolge
+**Datenbankinstallation:** Die 28 SQL-Dateien aus der Tabelle unten in genau dieser Reihenfolge
 in **einer** Sitzung ausführen (MySQL Workbench oder `mysql`-Konsole, Zeichensatz UTF-8).
 Man braucht MySQL 8.0.16 oder neuer (wegen CHECK-Constraints, CTEs und `JSON_TABLE`); Zielversion
 und Testsystem ist MySQL 8.4.13. Für die drei UI-Rollen Interessent, Mitarbeitende und
-Administration folgt anschließend als Schritt 28 das Benutzerkonten-Skript (siehe unten und
+Administration folgt anschließend als Schritt 29 das Benutzerkonten-Skript (siehe unten und
 Abschnitt 16).
 
 **Achtung:** Schritt 1 löscht eine vorhandene Datenbank `paws_match` komplett und legt sie neu
@@ -120,32 +120,33 @@ entfernt.
 | 4 | `01_grundlage/04_stammdaten_anlegen.sql` | Tierarten, Charaktereigenschaften, Bedürfnisse |
 | 5 | `02_profil_ergaenzungen/01_tierprofile_ergaenzen.sql` | Rassenkatalog (73 Rassen), Größe, Pflegeaufwand, Gesundheit, Kleintierverträglichkeit |
 | 6 | `02_profil_ergaenzungen/02_interessentenprofile_ergaenzen.sql` | Wohnform, Balkon, Arbeitsmodell, Wünsche, Erfahrung |
-| 7 | `03_demo_daten/01_demo_profile.sql` | Organisationen und Standorte, 116 Tiere (je 20 Hunde/Katzen/Kaninchen/Meerschweinchen/Vögel, je 8 Reptilien/Fische), 20 Interessenten, Bewerbungen, Termine, Zuordnung der Tierfotos |
-| 8 | `04_matching/01_matching_entscheidung.sql` | View für die harten Kriterien |
-| 9 | `04_matching/02_matching_score.sql` | Kategorien, Gewichtung und Views für Kriterien und Score |
-| 10 | `04_matching/03_matching_vorschlaege.sql` | Einstellungen (Mindestscore) und View mit allen Vorschlägen |
-| 11 | `05_prozeduren/01_vorschlaege_fuer_interessent.sql` | passende Tiere für einen Interessenten |
-| 12 | `05_prozeduren/02_vorschlaege_fuer_tier.sql` | passende Interessenten für ein Tier |
-| 13 | `05_prozeduren/03_reservieren.sql` | Tier für eine Bewerbung reservieren |
-| 14 | `05_prozeduren/04_reservierung_aufheben.sql` | Reservierung wieder aufheben |
-| 15 | `05_prozeduren/05_vermitteln.sql` | Vermittlung abschließen (braucht bestätigten Gesprächs-/Kennenlerntermin, legt die Nachkontrolle an) |
-| 16 | `05_prozeduren/06_vermittlung_beenden.sql` | Vermittlung beenden (Rückgabe, verstorben, sonstiges) |
-| 17 | `05_prozeduren/07_interessent_loeschen.sql` | Löschen oder Anonymisieren |
-| 18 | `05_prozeduren/08_tier_loeschen.sql` | Tier hart löschen (ohne Historie) oder archivieren (mit Historie) |
-| 19 | `05_prozeduren/09_termin_status_setzen.sql` | Terminstatus setzen (vorgeschlagen/bestätigt/abgesagt/storniert) |
-| 20 | `05_prozeduren/10_tier_foto_setzen.sql` | Tierfoto hochladen/ersetzen |
-| 21 | `05_prozeduren/11_tier_foto_loeschen.sql` | Tierfoto löschen |
-| 22 | `06_ausgabe/01_matching_ausgabe.sql` | Ergebnisübersicht für Profil 17 |
-| 23 | `07_tests/00_testdaten_infrastruktur.sql` | Hilfsprozeduren für synthetische Last-/Testdaten (`sp_testdaten_generieren`/`_aufraeumen`) |
-| 24 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
-| 25 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
-| 26 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
-| 27 | `07_tests/04_extrem_tests.sql` | 162 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score, Robustheit) |
-| 28 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten und 1 Adminkonto |
+| 7 | `02_profil_ergaenzungen/03_tierart_grenzwerte_anlegen.sql` | Grenzwerttabelle `tierart_grenzwert` (höchstes Gewicht/Alter je Tierart) und Trigger-Paar, das Gewicht und Geburtsdatum beim Tier-Anlegen/-Ändern dagegen prüft |
+| 8 | `03_demo_daten/01_demo_profile.sql` | Organisationen und Standorte, 116 Tiere (je 20 Hunde/Katzen/Kaninchen/Meerschweinchen/Vögel, je 8 Reptilien/Fische), 20 Interessenten, Bewerbungen, Termine, Zuordnung der Tierfotos |
+| 9 | `04_matching/01_matching_entscheidung.sql` | View für die harten Kriterien |
+| 10 | `04_matching/02_matching_score.sql` | Kategorien, Gewichtung und Views für Kriterien und Score |
+| 11 | `04_matching/03_matching_vorschlaege.sql` | Einstellungen (Mindestscore) und View mit allen Vorschlägen |
+| 12 | `05_prozeduren/01_vorschlaege_fuer_interessent.sql` | passende Tiere für einen Interessenten |
+| 13 | `05_prozeduren/02_vorschlaege_fuer_tier.sql` | passende Interessenten für ein Tier |
+| 14 | `05_prozeduren/03_reservieren.sql` | Tier für eine Bewerbung reservieren |
+| 15 | `05_prozeduren/04_reservierung_aufheben.sql` | Reservierung wieder aufheben |
+| 16 | `05_prozeduren/05_vermitteln.sql` | Vermittlung abschließen (braucht bestätigten Gesprächs-/Kennenlerntermin, legt die Nachkontrolle an) |
+| 17 | `05_prozeduren/06_vermittlung_beenden.sql` | Vermittlung beenden (Rückgabe, verstorben, sonstiges) |
+| 18 | `05_prozeduren/07_interessent_loeschen.sql` | Löschen oder Anonymisieren |
+| 19 | `05_prozeduren/08_tier_loeschen.sql` | Tier hart löschen (ohne Historie) oder archivieren (mit Historie) |
+| 20 | `05_prozeduren/09_termin_status_setzen.sql` | Terminstatus setzen (vorgeschlagen/bestätigt/abgesagt/storniert) |
+| 21 | `05_prozeduren/10_tier_foto_setzen.sql` | Tierfoto hochladen/ersetzen |
+| 22 | `05_prozeduren/11_tier_foto_loeschen.sql` | Tierfoto löschen |
+| 23 | `06_ausgabe/01_matching_ausgabe.sql` | Ergebnisübersicht für Profil 17 |
+| 24 | `07_tests/00_testdaten_infrastruktur.sql` | Hilfsprozeduren für synthetische Last-/Testdaten (`sp_testdaten_generieren`/`_aufraeumen`) |
+| 25 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
+| 26 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
+| 27 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
+| 28 | `07_tests/04_extrem_tests.sql` | 181 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score, Robustheit, AP7-Plausibilitätsgrenzen) |
+| 29 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten und 1 Adminkonto |
 
-Schritt 28 läuft bewusst **nach** den Tests, die Schritte 1 bis 27 bleiben davon unberührt. Da
-Schritt 1 die Datenbank löscht, muss Schritt 28 nach jeder Neuinstallation erneut ausgeführt
-werden. Die Testskripte (23 bis 27) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
+Schritt 29 läuft bewusst **nach** den Tests, die Schritte 1 bis 28 bleiben davon unberührt. Da
+Schritt 1 die Datenbank löscht, muss Schritt 29 nach jeder Neuinstallation erneut ausgeführt
+werden. Die Testskripte (24 bis 28) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
 (`ALLE ... TESTS BESTANDEN`); Details in [Abschnitt 11](#11-tests).
 
 ---
@@ -154,7 +155,7 @@ werden. Die Testskripte (23 bis 27) prüfen sich selbst und zeigen am Ende eine 
 
 ### 4.1 Überblick (ER-Diagramm)
 
-Das Diagramm zeigt alle 40 Tabellen und die 55 Fremdschlüsselbeziehungen. Weil das Modell insgesamt 213 Attribute hat, stehen sie in den Diagrammen der einzelnen Gruppen (Abschnitt 4.2 bis 4.8). Wie sich das Modell aus dem ersten Entwurf entwickelt hat, steht in [Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand). Die Kardinalitäten sind aus dem Schema abgeleitet: ein Kreis auf der Elternseite heißt, dass der Verweis optional ist (Fremdschlüssel darf `NULL` sein), und auf der Kindseite bedeutet „null oder ein“ statt „null bis viele“, dass höchstens ein Datensatz verweisen darf (`UNIQUE`).
+Das Diagramm zeigt alle 41 Tabellen und die 56 Fremdschlüsselbeziehungen. Weil das Modell insgesamt 216 Attribute hat, stehen sie in den Diagrammen der einzelnen Gruppen (Abschnitt 4.2 bis 4.8). Wie sich das Modell aus dem ersten Entwurf entwickelt hat, steht in [Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand). Die Kardinalitäten sind aus dem Schema abgeleitet: ein Kreis auf der Elternseite heißt, dass der Verweis optional ist (Fremdschlüssel darf `NULL` sein), und auf der Kindseite bedeutet „null oder ein“ statt „null bis viele“, dass höchstens ein Datensatz verweisen darf (`UNIQUE`).
 
 ```mermaid
 erDiagram
@@ -210,6 +211,7 @@ erDiagram
     gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
     tier ||--o{ tier_gesundheit : "hat"
     tierart ||--o{ tier_rasse : "hat Rassen"
+    tierart ||--o| tierart_grenzwert : "begrenzt"
     bewerbung ||--o| vermittlung : "fuehrt zu"
     mitarbeiter ||--o{ vermittlung : "schliesst ab"
     tier ||--o{ vermittlung : "betrifft"
@@ -218,13 +220,13 @@ erDiagram
     matching_einstellung
 ```
 
-Die 39 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 40. Tabelle
-`benutzerkonto` aus dem optionalen UI-Setup (Schritt 28, siehe Abschnitt 16).
+Die 40 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 41. Tabelle
+`benutzerkonto` aus dem optionalen UI-Setup (Schritt 29, siehe Abschnitt 16).
 
 | Gruppe | Tabellen | Anzahl |
 |---|---|---|
 | A. Organisation | `tierheim`, `standort`, `mitarbeiter` | 3 |
-| B. Kataloge (Auswahllisten) | `tierart`, `charakter`, `beduerfnis`, `tier_rasse`, `tier_groesse`, `pflegeaufwand`, `gesundheitsmerkmal`, `wohnform`, `arbeitsmodell` | 9 |
+| B. Kataloge (Auswahllisten) | `tierart`, `charakter`, `beduerfnis`, `tier_rasse`, `tier_groesse`, `pflegeaufwand`, `gesundheitsmerkmal`, `wohnform`, `arbeitsmodell`, `tierart_grenzwert` | 10 |
 | C. Profile | `tier`, `tier_bild`, `interessent`, `tier_anlage_token` | 4 |
 | D. Zuordnungen (n:m) | `tier_charakter`, `tier_beduerfnis`, `tier_gesundheit`, `interessent_tierart`, `interessent_charakter`, `interessent_beduerfnis`, `interessent_groesse`, `interessent_standort`, `interessent_tiererfahrung` | 9 |
 | E. Ablauf der Vermittlung | `merkliste`, `bewerbung`, `termin`, `vermittlung`, `benachrichtigung` | 5 |
@@ -237,7 +239,7 @@ Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
 
 ### 4.2 Gruppe A: Organisation
 
-Zu dieser Gruppe zeigt das Diagramm auch `benutzerkonto`, die 40. Tabelle aus dem optionalen UI-Setup (Schritt 28).
+Zu dieser Gruppe zeigt das Diagramm auch `benutzerkonto`, die 41. Tabelle aus dem optionalen UI-Setup (Schritt 29).
 
 Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
 
@@ -330,7 +332,7 @@ erDiagram
 | standort_id | FK → standort | Arbeitsort (darf nur Tiere dieses Standorts vermitteln) |
 | name, email | VARCHAR | fiktives Demo-Team mit example.org-Adresse |
 
-**`benutzerkonto`** (optional, Schritt 28): Anmeldung der Mitarbeitenden und Administration
+**`benutzerkonto`** (optional, Schritt 29): Anmeldung der Mitarbeitenden und Administration
 
 | Spalte | Typ | Bedeutung |
 |---|---|---|
@@ -364,6 +366,7 @@ erDiagram
     charakter ||--o{ tier_charakter : "beschreibt"
     gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
     tierart ||--o{ tier_rasse : "hat Rassen"
+    tierart ||--o| tierart_grenzwert : "begrenzt"
 
     arbeitsmodell {
         int id PK
@@ -404,6 +407,11 @@ erDiagram
         int id PK
         varchar name UK
     }
+    tierart_grenzwert {
+        int tierart_id PK, FK
+        decimal max_gewicht_kg
+        int max_alter_jahre
+    }
     wohnform {
         int id PK
         varchar name UK
@@ -422,6 +430,7 @@ erDiagram
 | `gesundheitsmerkmal` | id, name, beschreibung, belastend, gilt_fuer_tierart_id | chronische Erkrankung, Allergie, Gelenkprobleme, Medikamentengabe, Behinderung (alle `belastend = 1`), geimpft, kastriert (`belastend = 0`); dazu zwei tierartspezifische Merkmale (Häutungsprobleme nur für Reptilien, Wasserqualität-Empfindlichkeit nur für Fische, beide `belastend = 1`). `gilt_fuer_tierart_id` steuert nur, welche Merkmale die Oberfläche je Tierart anbietet (NULL = für alle), ändert aber nichts am Matching. |
 | `wohnform` | id, name | Wohnung, Haus, Reihenhaus, WG, sonstige |
 | `arbeitsmodell` | id, name, anwesenheit | vor Ort (0,25), zu Hause (1,0), hybrid (0,75), wechselnde Zeiten (0,5), keine Erwerbstätigkeit (1,0) |
+| `tierart_grenzwert` | tierart_id, max_gewicht_kg, max_alter_jahre | höchstes plausibles Gewicht/Alter je Tierart (Hund 100 kg/30 J., Katze 15/30, Kaninchen 12/15, Meerschweinchen 5/12, Vogel 5/90, Reptil 60/100, Fisch 25/50); vorläufige Werte, Team-Bestätigung ausstehend (siehe `team/decisions.md`) |
 
 Über den Rang bei Größe und Pflegeaufwand kann man vergleichen, z. B. ob der Pflegeaufwand
 eines Tieres höher ist als das, was jemand leisten möchte. `belastend` bei den
@@ -995,12 +1004,12 @@ den Gruppen 4.2 bis 4.8.
 
 | Merkmal | Erster Entwurf | Aktueller Stand |
 |---|---|---|
-| Tabellen | 4 | 40 |
-| Attribute | 27 | 213 |
-| Fremdschlüssel | 3 | 55 |
-| CHECK-Constraints | 5 | 77 |
+| Tabellen | 4 | 41 |
+| Attribute | 27 | 216 |
+| Fremdschlüssel | 3 | 56 |
+| CHECK-Constraints | 5 | 79 |
 | UNIQUE-Constraints | 1 (Tier und Interessent je Bewerbung) | 30 |
-| Trigger | keine | 16 |
+| Trigger | keine | 18 |
 | Tierart | Textfeld mit zwei erlaubten Werten (Hund, Katze) | Katalog mit 7 Tierarten, dazu 73 Rassen, Größen und Pflegeaufwand |
 | Standort | `tierheim` mit Ort als Freitext | Träger (`tierheim`), Standorte, Ort und Bezirk als Auswahllisten mit 101 Ortsteil-Schreibweisen, Koordinaten und Suchzonen |
 | Person | Vor- und Nachname | Pseudonym, kein Klarname |
@@ -1399,6 +1408,7 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 | `trg_termin_pruefen` | vor neuem Termin | Mitarbeiter arbeitet am Standort des Tieres |
 | `trg_termin_benachrichtigen` | nach neuem Termin | Benachrichtigung für den Interessenten (auch bei der automatischen Nachkontrolle) |
 | `trg_tier_bild_standort_pruefen_insert` / `_update` / `_delete` | vor Einfügen/Ändern/Löschen eines Tierfotos | nur Mitarbeitende des Standorts oder Administration |
+| `trg_tier_gewicht_alter_pruefen_insert` / `_update` | vor Einfügen/Ändern eines Tieres | Gewicht und (aus dem Geburtsdatum berechnetes) Alter innerhalb der tierartspezifischen Grenzen aus `tierart_grenzwert`; Geburtsdatum nicht in der Zukunft |
 | `trg_bezirk_suchname_neu` / `_aendern` | vor Einfügen/Ändern eines Bezirks | Suchname automatisch vereinheitlichen |
 | `trg_bezirk_alias_suchname_neu` / `_aendern` | vor Einfügen/Ändern eines Ortsteils | Suchname automatisch vereinheitlichen |
 
@@ -1421,6 +1431,9 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 - Betreuungszeit plus Alleinzeit höchstens 24 Stunden (bei Tier und Mensch)
 - gewünschtes Mindestalter nicht über dem Höchstalter, gesicherter Balkon nur mit Balkon
 - die Rasse muss zur Tierart passen
+- Gewicht und (aus dem Geburtsdatum berechnetes) Alter dürfen die tierartspezifische Obergrenze aus
+  `tierart_grenzwert` nicht überschreiten (Trigger, da ein CHECK keine andere Tabelle lesen kann);
+  das Geburtsdatum darf außerdem nie in der Zukunft liegen
 - Bezirke nur aus der Auswahlliste (Berlin und die vorbereiteten Brandenburger Gemeinden). Derselbe Bezirk kann nicht ein
   zweites Mal in anderer Schreibweise angelegt werden (z. B. „Neukoelln“ neben „Neukölln“)
 
@@ -1537,9 +1550,16 @@ zusätzlich über eine Prüfsumme, dass die Demodaten nach dem Lauf unverändert
 Testdaten-Infrastruktur dafür steht in `07_tests/00_testdaten_infrastruktur.sql`
 (`sp_testdaten_generieren`, `sp_testdaten_aufraeumen`).
 
-**Stand (Testbericht, 2026-11-29, gegen MySQL 8.4.13 real ausgeführt):** 394 SQL-Tests und 137
-pytest-Tests, zusammen **531, alle bestanden, 0 Fehlschläge**. Die Einzelwerte und die
-Ausführungsbefehle stehen im [Testbericht](docs/testbericht-extremfaelle.md).
+ID-Lücken nach gelöschten Testzeilen oder manuellem Ausprobieren (z. B. `tier`-IDs 117–121
+fehlen nach dem Löschen eines Testdatensatzes) sind normal und werden nicht aufgefüllt —
+`AUTO_INCREMENT` zeigt danach einfach auf `MAX(id)+1`. Vor Abgabe/Demo einmal
+`scripts/reset_demo.sh` ausführen, um Testreste und AUTO_INCREMENT-Drift zu beseitigen.
+
+**Stand (Testbericht, 2026-11-29, gegen MySQL 8.4.13 real ausgeführt; Testzahlen seither durch
+die QA-Vollverifikation vom 2026-11-30 auf 413/141 aktualisiert, siehe `team/tasks.md` Phase 11):**
+413 SQL-Tests und 141 pytest-Tests, zusammen **554, alle bestanden, 0 Fehlschläge**. Die
+Einzelwerte und die Ausführungsbefehle stehen im [Testbericht](docs/testbericht-extremfaelle.md)
+(Zahlen dort teilweise auf dem Stand vom 2026-11-29, vor den AP7-Ergänzungen).
 
 ### SQL-Tests
 
@@ -1577,8 +1597,9 @@ Ausführungsbefehle stehen im [Testbericht](docs/testbericht-extremfaelle.md).
 | 04_extrem_tests | Phase 3: Prozeduren und Funktionen | Vorbedingungen, Idempotenz, Rollback, `ck_vermittlung_zeitraum`, `fn_bezirk_id` mit Tippfehlern und mehrdeutigen Treffern | 14 |
 | 04_extrem_tests | Phase 4: Matching-Score | Extremfälle der Teilpassungen, Gewichtung, Randwerte | 34 |
 | 04_extrem_tests | Phase 7: Robustheit | leere/NULL-Felder, Umlaut-Roundtrip, Zeitzonen/Schaltjahr, NULL-Exzesse, `datenstatus` | 32 |
-| 04_extrem_tests | **Summe der Datei** | | **162** |
-| | **Summe SQL** | 62 + 56 + 114 + 162 | **394** |
+| 04_extrem_tests | AP7-Nachtrag (Branch `fix/ids-rassen-plausibilitaet`, 2026-11-30): tierartspezifische Gewichts-/Altersgrenzen (Fisch, Hund) an der Grenze, Geburtsdatum = morgen je Tierart, NULL bleibt zulässig, Rasse/Tierart-Mismatch | 19 |
+| 04_extrem_tests | **Summe der Datei** | | **181** |
+| | **Summe SQL** | 62 + 56 + 114 + 181 | **413** |
 
 Die Phasen 5 (Last und Skalierung) und 6 (Nebenläufigkeit) liefern keine Zeilen für die SQL-Datei,
 sondern Messwerte bzw. pytest-Szenarien (siehe unten und Abschnitt 12).
@@ -1587,7 +1608,7 @@ sondern Messwerte bzw. pytest-Szenarien (siehe unten und Abschnitt 12).
 
 `pytest ui/tests -q` läuft gegen die laufende Datenbank, legt eigene Daten an und räumt sie wieder
 weg (die Demodaten bleiben unverändert). Ohne laufende Datenbank oder ohne Demodaten überspringen
-sich die Tests selbst. Die 137 Tests decken ab:
+sich die Tests selbst. Die 141 Tests decken ab:
 
 | Bereich | Prüft |
 |---|---|
@@ -1600,12 +1621,13 @@ sich die Tests selbst. Die 137 Tests decken ab:
 | Umlaute | Katalogtexte und Fehlermeldungen ohne ASCII-Umlaut-Reste |
 | Nebenläufigkeit (Phase 6) | 6 Szenarien mit echten parallelen Verbindungen: konkurrierende Reservierung, Bewerbung, Vermittlung, Deadlock, Mehrfachklick |
 | Robustheit (Phase 7) | Session-Timeout, bcrypt, Sonderzeichen |
+| Fehlermeldungen (AP7-Nachtrag, reiner Unit-Test ohne DB) | `fk_tier_rasse`-Verletzung bekommt in `db.verstaendlicher_fehler()` den spezifischen deutschen Text statt des generischen Fremdschlüsseltexts |
 
 ### Extrem- und Lasttests (Ergebnisse)
 
 Der [Testbericht](docs/testbericht-extremfaelle.md) fasst die Kampagne aus
 [context/Testfälle.md](context/Testfälle.md) zusammen. Wichtigste Ergebnisse:
-- Keine der 531 Tests ist fehlgeschlagen, und unter Nebenläufigkeit wurde keine Dateninkonsistenz
+- Keine der 554 Tests ist fehlgeschlagen, und unter Nebenläufigkeit wurde keine Dateninkonsistenz
   gefunden (keine doppelten Schreibvorgänge, InnoDB löst den konstruierten Deadlock sauber auf).
 - **Performance:** Die Matching-Views bilden pro Abfrage ein ungefiltertes `CROSS JOIN` aus Tieren
   und Interessenten, bevor nach Interessent oder Tier gefiltert wird. Bei der Demo (116 x 20)
@@ -1696,8 +1718,8 @@ stehen (13.2 bis 13.17). Alle Zahlen stammen aus dem Code bzw. aus der laufenden
 | 3 | Use Cases | vier Rollen, vier Ziele | [13.2](#132-motivation-und-use-cases) |
 | 4 | Weg zum Ziel | von der ersten Matching-Abfrage zur Plattform in gut zehn Tagen | [13.3](#133-weg-zum-ziel) |
 | 5 | Blueprints | Pläne und Entwürfe vor der Umsetzung | [13.4](#134-blueprints-und-gesamtkomplexität) |
-| 6 | Gesamtkomplexität | 40 Tabellen, 16 Trigger, 531 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
-| 7 | ER-Modell | 40 Tabellen in 7 Gruppen, alle Attribute je Gruppe, Vergleich mit dem ersten Entwurf | Abschnitt 4.1 bis 4.9 |
+| 6 | Gesamtkomplexität | 41 Tabellen, 18 Trigger, 554 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
+| 7 | ER-Modell | 41 Tabellen in 7 Gruppen, alle Attribute je Gruppe, Vergleich mit dem ersten Entwurf | Abschnitt 4.1 bis 4.9 |
 | 8 | Sequenzdiagramm | vom Profil bis zur Nachkontrolle | [13.5](#135-sequenzdiagramm) |
 | 9 | SQL | was SQL hier leistet, über reines Abfragen hinaus | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
 | 10 | Code-Beispiele | View, Formel, Trigger, generierte Spalte, Python-Anbindung | [13.9](#139-code-beispiele) |
@@ -1709,7 +1731,7 @@ stehen (13.2 bis 13.17). Alle Zahlen stammen aus dem Code bzw. aus der laufenden
 | 16 | Matching-Gewichtungen | 11 Kategorien, Summe 100, per Tabelle änderbar | [13.10](#1310-matching-gewichtungen) |
 | 17 | Beispielabfrage | Abfragen mit echten Ergebnissen | [13.11](#1311-beispielabfragen) |
 | 18 | Matching-Algorithmus bei Testfällen | Verhalten an Demo- und Extremfällen | [13.12](#1312-matching-verhalten-bei-testfällen) |
-| 19 | Testfälle allgemein | 531 Tests, acht Phasen der Testkampagne | [13.13](#1313-testfälle-allgemein) |
+| 19 | Testfälle allgemein | 554 Tests, acht Phasen der Testkampagne (plus gezielte AP7-Ergänzungen danach) | [13.13](#1313-testfälle-allgemein) |
 | 20 | Probleme | was schiefging und wie es gelöst wurde | [13.14](#1314-probleme) |
 | 21 | Nice-to-haves | was bewusst offen blieb | [13.15](#1315-nice-to-haves) |
 | 22 | Lessons Learned | was wir mitnehmen | [13.16](#1316-lessons-learned-und-kritische-reflexion) |
@@ -1770,12 +1792,12 @@ dokumentiert in `team/tasks.md`.
 
 | Bereich | Umfang |
 |---|---|
-| Datenmodell | 40 Tabellen mit 282 Spalten, 55 Fremdschlüsseln, 77 CHECK- und 30 UNIQUE-Constraints |
-| Datenbanklogik | 7 Views, 13 Prozeduren (11 fachliche), 5 Funktionen, 16 Trigger |
+| Datenmodell | 41 Tabellen mit 285 Spalten, 56 Fremdschlüsseln, 79 CHECK- und 30 UNIQUE-Constraints |
+| Datenbanklogik | 7 Views, 13 Prozeduren (11 fachliche), 5 Funktionen, 18 Trigger |
 | Matching | 19 harte Kriterien, 11 gewichtete Kategorien, 2.320 bewertete Paare in der Demo |
-| SQL-Code | 28 Dateien, rund 6.700 Zeilen (davon rund 3.200 Testcode) |
+| SQL-Code | 29 Dateien, rund 6.800 Zeilen (davon rund 3.200 Testcode) |
 | Oberfläche | 15 Seiten, rund 5.700 Zeilen Python, vier Rollen |
-| Tests | 394 SQL- und 137 pytest-Tests, alle bestanden |
+| Tests | 413 SQL- und 141 pytest-Tests, alle bestanden |
 | Daten | 116 Tiere, 20 Interessenten, 39 Organisationen, 33 Standorte, 73 Rassen, 58 Fotos |
 
 ### 13.5 Sequenzdiagramm
@@ -1826,7 +1848,7 @@ flowchart TD
         V["Views: Entscheidung, Kriterien, Score, Vorschläge, Bezirksauswahl"]
         P["Prozeduren: Vorschläge, Reservieren, Vermitteln, Termine, Löschen, Fotos"]
         T["Trigger, CHECK und Fremdschlüssel: Schutzregeln"]
-        D[("40 Tabellen")]
+        D[("41 Tabellen")]
     end
     V --> D
     P --> D
@@ -1874,9 +1896,9 @@ mangels Storage-Account ungetestet.
 
 **Was SQL hier leistet (über Abfragen hinaus):**
 - **Views als Pipeline:** drei aufeinander aufbauende Stufen, jede Regel genau einmal.
-- **Constraints:** 77 CHECK-Regeln, 55 Fremdschlüssel; ungültige Werte werden gar nicht erst
+- **Constraints:** 79 CHECK-Regeln, 56 Fremdschlüssel; ungültige Werte werden gar nicht erst
   gespeichert.
-- **Trigger:** 16 Trigger setzen Geschäftsregeln durch, auch gegen direkte Schreibzugriffe
+- **Trigger:** 18 Trigger setzen Geschäftsregeln durch, auch gegen direkte Schreibzugriffe
   (z. B. Standortberechtigung, fail-closed).
 - **Generierte Spalte + UNIQUE:** `vermittlung.aktives_tier` stellt sicher, dass ein Tier nur eine
   aktive Vermittlung hat, ohne dass Code etwas prüfen muss.
@@ -2152,8 +2174,9 @@ MySQL 8.4.13 real ausgeführt).
 | 6 | Nebenläufigkeit mit echten parallelen Verbindungen | 6 Szenarien bestanden |
 | 7 | Robustheit und Sonderfälle | 32 SQL- und 7 Python-Tests bestanden |
 | 8 | Abschlussbericht | liegt vor |
+| – | AP7-Nachtrag (Branch `fix/ids-rassen-plausibilitaet`, 2026-11-30): tierartspezifische Plausibilitätsgrenzen, Rasse/Tierart-Mismatch | 19 SQL- und 4 Python-Tests bestanden |
 
-Insgesamt: **394 SQL-Tests und 137 pytest-Tests, 531 von 531 bestanden.** Die Aufschlüsselung
+Insgesamt: **413 SQL-Tests und 141 pytest-Tests, 554 von 554 bestanden.** Die Aufschlüsselung
 nach Dateien steht in Abschnitt 11. Gezielte Fälle: Umlaute und Sonderzeichen überstehen den
 Roundtrip, Schaltjahr und Jahreswechsel stimmen, Massen-Updates über 1.000 Bewerbungen erzeugen
 exakt die erwarteten Benachrichtigungen, und unter Nebenläufigkeit (Reservierung, Bewerbung,
@@ -2238,7 +2261,7 @@ Bewusst nicht umgesetzt (Details: `team/roadmap.md` und Abschnitt 12):
 - **Sicherheit:** Interessenten melden sich nur mit E-Mail an, Mitarbeitende ohne Sperre bei
   falschen Passwörtern, lokal läuft die Datenbank mit `root`. Für die Demo vertretbar, für einen
   öffentlichen Betrieb nicht.
-- **Eigene Tests:** 531 bestandene Tests belegen Konsistenz, nicht fachliche Richtigkeit; die
+- **Eigene Tests:** 554 bestandene Tests belegen Konsistenz, nicht fachliche Richtigkeit; die
   Fachlichkeit (Gewichte, Schwellen) liegt in Entscheidungen, die wir getroffen haben.
 
 ### 13.17 Live-Demo
@@ -2574,12 +2597,12 @@ Datenbank per Trigger (Abschnitt 5), die Oberfläche allein wäre dafür nicht g
 
 ### Anmeldung
 
-Die Datenbank kannte ursprünglich keine Passwörter. Dafür gibt es als Schritt 28 das Skript
+Die Datenbank kannte ursprünglich keine Passwörter. Dafür gibt es als Schritt 29 das Skript
 `paws_and_match/08_oberflaeche/01_benutzerkonten.sql`: eine Tabelle `benutzerkonto`
 (E-Mail, bcrypt-Hash, Rolle `mitarbeiter` oder `admin`, Verweis auf `mitarbeiter`) und je ein
 Demokonto pro Mitarbeiter (10) plus ein Adminkonto. Ein CHECK stellt sicher, dass Admins an keinem
 Standort hängen und Mitarbeiterkonten immer an einem. Das Skript läuft **nach** den Testskripten,
-die Schritte 1 bis 27 bleiben also unberührt. Da Schritt 1 die Datenbank löscht, muss Schritt 28
+die Schritte 1 bis 28 bleiben also unberührt. Da Schritt 1 die Datenbank löscht, muss Schritt 29
 nach jeder Neuinstallation erneut ausgeführt werden. Interessenten melden sich nur mit ihrer
 E-Mail-Adresse an (Demoprofile `profil1@example.org` bis `profil20@example.org`).
 
@@ -2605,6 +2628,6 @@ ist nach jedem frischen Checkout und nach Änderungen an `assets/images/animals/
 
 ### Qualitätssicherung
 
-Die pytest-Tests der Oberfläche (`.venv/Scripts/python.exe -m pytest ui/tests -q`, 137 Tests)
+Die pytest-Tests der Oberfläche (`.venv/Scripts/python.exe -m pytest ui/tests -q`, 141 Tests)
 stehen in [Abschnitt 11](#11-tests). Sie legen eigene Daten an und räumen sie wieder weg – die
 Demodaten und die SQL-Tests bleiben unverändert.

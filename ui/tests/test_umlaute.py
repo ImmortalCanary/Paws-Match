@@ -29,6 +29,13 @@ _UNBEDENKLICH = {
     # eigenes "ss" aus der richtigen deutschen Schreibweise behalten (Schluessel -> Schlüssel,
     # seit P9/sp_tier_foto_setzen.sql) - kein zweiter, uebersehener ASCII-Umlaut-Rest.
     "schlüssel",
+    # Gleiches Muster seit AP7/P11 (trg_tier_gewicht_alter_pruefen_insert/_update,
+    # 02_profil_ergaenzungen/03_tierart_grenzwerte_anlegen.sql): "zulaessig" -> "zulässig"
+    # behaelt sein eigenes "ss" aus der korrekten Schreibweise.
+    "zulässige",
+    # "Altersspanne" = "Alters" + "spanne" (Fugen-s + Wortanfang "spanne"), kein Umlaut-Rest -
+    # das "ss" entsteht rein aus der Wortzusammensetzung, nicht aus "ueberlesenem" ae/oe/ue/ss.
+    "altersspanne",
 }
 
 # Spalten, die bewusst nicht geprueft werden (Kennungen, keine Fliesstexte).

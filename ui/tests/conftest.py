@@ -6,6 +6,7 @@ werden sie uebersprungen statt zu scheitern.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -19,6 +20,28 @@ import db  # noqa: E402
 
 # Testdaten bekommen IDs ab 9001, genau wie in den SQL-Tests.
 TEST_ID_AB = 9001
+
+
+@pytest.fixture(scope="session", autouse=True)
+def testdb_schutz() -> None:
+    """Bricht den Testlauf ab, bevor irgendein Test gegen die Zieldatenbank schreibt.
+
+    Diese Tests legen echte Zeilen mit hohen IDs an und loeschen sie wieder (siehe
+    TEST_ID_AB oben) - das darf nur auf einer Wegwerf-Testinstanz passieren, nie auf der
+    Demo-/Live-Datenbank (z. B. der Instanz, mit der eine laufende Streamlit-Oberflaeche
+    gerade verbunden ist). Muss vor datenbank_vorhanden laufen, daher zuerst im Modul
+    definiert (pytest wertet gleich skopierte autouse-Fixtures in Definitionsreihenfolge
+    aus).
+    """
+    if os.getenv("PAWS_DB_IST_TESTDB", "").strip() not in ("1", "true", "True"):
+        pytest.exit(
+            "Abbruch: PAWS_DB_IST_TESTDB ist nicht gesetzt (oder nicht '1'). Diese Tests "
+            "schreiben und loeschen echte Zeilen in der Zieldatenbank und duerfen nur "
+            "gegen eine Wegwerf-Testinstanz laufen. Bitte PAWS_DB_IST_TESTDB=1 in der "
+            "jeweiligen ui/.env setzen - NUR auf der lokalen Testinstanz, niemals auf der "
+            "Demo-/Live-Datenbank. Siehe ui/.env.example.",
+            returncode=1,
+        )
 
 
 @pytest.fixture(scope="session", autouse=True)
