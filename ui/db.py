@@ -223,7 +223,7 @@ def verstaendlicher_fehler(fehler: Exception) -> str:
     if nummer == 1049:
         return (
             f"Die Datenbank '{EINSTELLUNGEN['database']}' gibt es nicht. "
-            "Bitte zuerst die SQL-Skripte aus paws_and_match/README.md ausführen."
+            "Bitte zuerst die SQL-Skripte aus README.md (Abschnitt 3) ausführen."
         )
     if nummer == 1146:
         return (

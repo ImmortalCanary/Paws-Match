@@ -35,8 +35,8 @@ def datenbank_vorhanden() -> None:
         pytest.skip(f"Datenbank unvollstaendig: {fehler.nachricht}", allow_module_level=True)
     if tiere == 0 or profile == 0:
         pytest.skip(
-            "Keine Demodaten vorhanden. Bitte die SQL-Skripte aus paws_and_match/README.md "
-            "ausfuehren (Schritte 1-21).",
+            "Keine Demodaten vorhanden. Bitte die SQL-Skripte aus README.md (Abschnitt 3) "
+            "ausfuehren (Schritte 1-27).",
             allow_module_level=True,
         )
 
