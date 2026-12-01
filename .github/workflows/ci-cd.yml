@@ -167,45 +167,36 @@ jobs:
       - name: Container App auf das neue Image aktualisieren
         uses: azure/cli@v2
         with:
-          inlineScript: |
-            # Image und Registry-Zugangsdaten in EINEM Befehl setzen (statt getrennt
-            # "registry set" dann "update") - das getrennte Vorgehen loeste auf dieser
-            # Express-Umgebung zuverlaessig einen "Authentication failed"-Fehlversuch aus,
-            # bevor die Zugangsdaten fuer den naechsten Befehl wirklich verfuegbar waren.
-            ACR_USERNAME=$(az acr credential show --name ${{ vars.ACR_NAME }} --query "username" -o tsv)
-            ACR_PASSWORD=$(az acr credential show --name ${{ vars.ACR_NAME }} --query "passwords[0].value" -o tsv)
+          inlineScript:
+            set -euo pipefail
+
+            ACR_SERVER="${{ vars.ACR_NAME }}.azurecr.io"
+            ACR_USERNAME=$(az acr credential show \
+              --name "${{ vars.ACR_NAME }}" \
+              --query "username" \
+              --output tsv)
+            ACR_PASSWORD=$(az acr credential show \
+              --name "${{ vars.ACR_NAME }}" \
+              --query "passwords[0].value" \
+              --output tsv)
+
+            az containerapp registry set \
+              --name "${{ vars.CONTAINER_APP_NAME }}" \
+              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+              --server "$ACR_SERVER" \
+              --username "$ACR_USERNAME" \
+              --password "$ACR_PASSWORD"
 
             for versuch in 1 2 3; do
               if az containerapp update \
-                   for versuch in 1 2 3; do
-  ACR_SERVER="${{ vars.ACR_NAME }}.azurecr.io"
+                   --name "${{ vars.CONTAINER_APP_NAME }}" \
+                   --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+                   --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}"; then
+                exit 0
+              fi
 
-  ACR_USERNAME=$(az acr credential show \
-    --name "${{ vars.ACR_NAME }}" \
-    --query "username" \
-    --output tsv)
+              echo "Versuch $versuch fehlgeschlagen, warte 20 Sekunden..."
+              sleep 20
+            done
 
-  ACR_PASSWORD=$(az acr credential show \
-    --name "${{ vars.ACR_NAME }}" \
-    --query "passwords[0].value" \
-    --output tsv)
-
-  az containerapp registry set \
-    --name "${{ vars.CONTAINER_APP_NAME }}" \
-    --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-    --server "$ACR_SERVER" \
-    --username "$ACR_USERNAME" \
-    --password "$ACR_PASSWORD"
-
-  if az containerapp update \
-       --name "${{ vars.CONTAINER_APP_NAME }}" \
-       --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-       --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}"; then
-    exit 0
-  fi
-
-  echo "Versuch $versuch fehlgeschlagen, warte 20 Sekunden..."
-  sleep 20
-done
-
-exit 1
+            exit 1
