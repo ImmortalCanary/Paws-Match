@@ -1,0 +1,5 @@
+  properties: {
+    // ACR-Adminzugang fuer Express Environments aktivieren.
+    // Das Deployment liest die Zugangsdaten in der GitHub-Actions-Pipeline aus.
+    adminUserEnabled: true
+  }

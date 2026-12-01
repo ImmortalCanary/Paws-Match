@@ -155,15 +155,27 @@ jobs:
             test -n "$APP_NAME"
             test -n "$RESOURCE_GROUP"
 
-            # The Container App pulls images using its system-assigned identity.
-            # The AcrPull role and this identity are configured in infra/main.bicep.
+            # Express Container Apps Environments do not support system identity for ACR pulls.
+            # Use ACR admin credentials; admin access must be enabled on this registry.
+            ACR_USERNAME=$(az acr credential show \
+              --name "$ACR_NAME" \
+              --query username \
+              --output tsv)
+            ACR_PASSWORD=$(az acr credential show \
+              --name "$ACR_NAME" \
+              --query 'passwords[0].value' \
+              --output tsv)
+
             az containerapp registry set \
               --name "$APP_NAME" \
               --resource-group "$RESOURCE_GROUP" \
               --server "$ACR_SERVER" \
-              --identity system
+              --username "$ACR_USERNAME" \
+              --password "$ACR_PASSWORD" \
+              --output none
 
             az containerapp update \
               --name "$APP_NAME" \
               --resource-group "$RESOURCE_GROUP" \
-              --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}"
+              --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}" \
+              --output none
