@@ -10,7 +10,7 @@ auch die Grundlage für unsere Präsentation (Gliederung in
 [Abschnitt 13](#13-gliederung-für-die-präsentation)).
 
 - Installation (Reihenfolge der SQL-Skripte): [Abschnitt 3](#3-aufbau-des-repositories-und-installation)
-- Oberfläche (Aufbau, Start, Tests): [ui/README.md](ui/README.md)
+- Oberfläche (Aufbau, Start, Tests): [Abschnitt 16](#16-benutzungsoberfläche)
 - Konventionen und Änderungsprotokoll: [context/ENTWICKLUNG.md](context/ENTWICKLUNG.md)
 - Testbericht der Extrem- und Lasttests: [docs/testbericht-extremfaelle.md](docs/testbericht-extremfaelle.md)
 
@@ -88,7 +88,7 @@ docs/                        <- Testbericht, Lasttest-Rohdaten, Architektur-Revi
 team/                        <- Roadmap, Task-Board, Entscheidungsprotokoll, Architekturüberblick
 scripts/bilder_seed.py       <- stellt die Demo-Tierfotos für die lokale Oberfläche bereit
 assets/images/animals/       <- versionierte Demo-Tierfotos (KI-generiert), nach Tierart sortiert
-ui/                          <- Streamlit-Oberfläche (eigene README, Tests unter ui/tests)
+ui/                          <- Streamlit-Oberfläche (siehe Abschnitt 16, Tests unter ui/tests)
 paws_and_match/
   01_grundlage/              <- Datenbank, Orte, Basistabellen mit Triggern, Stammdaten
   02_profil_ergaenzungen/    <- erweiterte Tier- und Interessentenprofile
@@ -595,7 +595,7 @@ erDiagram
 Die Tabelle enthält nur Verweise und Metadaten, keine Bilddaten. Die Dateien selbst liegen im
 Bildspeicher (lokal unter `ui/static/tierfotos/`, optional Azure Blob Storage). Die Demobilder
 stammen aus `assets/images/animals/` und werden mit `scripts/bilder_seed.py` bereitgestellt
-(Details in [ui/README.md](ui/README.md)). Seit der Bildverwaltung gibt es die Spalte
+(Details in [Abschnitt 16](#16-benutzungsoberfläche)). Seit der Bildverwaltung gibt es die Spalte
 `tier.foto_url` nicht mehr. Von 116 Demotieren haben 58 ein Foto. Ändern dürfen die Fotos nur
 Mitarbeitende des Standorts (bzw. Administration): Die Trigger
 `trg_tier_bild_standort_pruefen_insert/_update/_delete` prüfen das serverseitig, die Prozeduren
@@ -2554,6 +2554,30 @@ Wichtig für die Bewertung des Projekts: **Die Oberfläche enthält keine Fachlo
 aus den vorhandenen Views und ruft die vorhandenen Prozeduren auf. Es gibt keine zweite
 Berechnung des Scores und keine zweite Stelle, an der Vermittlungsregeln stehen.
 
+### Aufbau des ui/-Ordners
+
+| Datei | Aufgabe |
+|---|---|
+| `app.py` | Einstieg, Navigation, Seitenleiste; blendet je Rolle nur die erlaubten Seiten ein |
+| `db.py` | Verbindung (Pool), Abfragen, Prozeduraufrufe, Übersetzung der MySQL-Fehler in verständliche Sätze |
+| `queries.py` | alle SQL-Anweisungen der Oberfläche an einer Stelle |
+| `auth.py` | Anmeldung (bcrypt), Rollenprüfung `darf()` und `require()` |
+| `labels.py` | ASCII-Bezeichner der Datenbank → Anzeigetext mit Umlauten |
+| `bausteine.py` | Tierkarten, Score-Anzeige, Begründungsbalken, Tabellen, CSS |
+| `bildspeicher.py` | Speicherabstraktion für Tierfotos (lokal/Azure Blob Storage), siehe `docs/image-management-plan.md` |
+| `formulare.py` | Eingabebausteine; „Keine Angabe“ wird als NULL gespeichert |
+| `seiten/` | eine Datei je Seite mit einer Funktion `zeige()` |
+| `tests/` | pytest gegen die laufende Datenbank (siehe [Abschnitt 11](#11-tests)) |
+
+**Zwei UI-spezifische Konventionen, die sonst nirgends stehen:** Umlaute gibt es nur in der
+Oberfläche (`labels.py` übersetzt die ASCII-Bezeichner aus der Datenbank); die SQL-Dateien
+bleiben bei `ae/oe/ue/ss`. Im Tier-Formular (`seiten/mitarbeiter_tiere.py`) steht die
+Tierart-Auswahl bewusst außerhalb des `st.form` (das wertet Felder erst beim Absenden aus) –
+erst dadurch kann die Rasse-Liste sofort auf die gewählte Tierart gefiltert werden
+(`queries.rassen(tierart_id)`), ebenso die Gesundheitsmerkmal-Liste und die angezeigten
+Gewichts-/Geburtsdatum-Grenzen (`queries.grenzwerte`, Tabelle `tierart_grenzwert`). Verbindlich
+geprüft wird in jedem Fall erst in der Datenbank (Trigger/FK).
+
 ### Rollen und was sie sehen
 
 | Rolle | Zugang | Bereiche |
@@ -2606,9 +2630,11 @@ die Schritte 1 bis 28 bleiben also unberührt. Da Schritt 1 die Datenbank lösch
 nach jeder Neuinstallation erneut ausgeführt werden. Interessenten melden sich nur mit ihrer
 E-Mail-Adresse an (Demoprofile `profil1@example.org` bis `profil20@example.org`).
 
-Demokonten (nur für den lokalen Betrieb): `team1@example.org` bis `team10@example.org` und
-`admin@example.org`, Passwort jeweils `paws2026`. Eine Sitzung endet nach 20 Minuten ohne Aktivität.
-Eine Sperre nach falschen Passwörtern gibt es noch nicht (Abschnitt 12).
+Die Zugangsdaten der Demokonten stehen bewusst nicht öffentlich in diesem Repository (weder hier
+noch in der Oberfläche selbst); sie sind im Seed-Skript
+`paws_and_match/08_oberflaeche/01_benutzerkonten.sql` angelegt und nur dem Entwicklungsteam
+bekannt. Eine Sitzung endet nach 20 Minuten ohne Aktivität. Eine Sperre nach falschen
+Passwörtern gibt es noch nicht (Abschnitt 12).
 
 ### Starten
 
@@ -2623,8 +2649,8 @@ cp ui/.env.example ui/.env        # Host, Port, Benutzer, Passwort eintragen
 Zugangsdaten stehen in `ui/.env` (nicht im Repository); die Voreinstellung passt zum
 lokalen Testserver auf Port 3399. Die App läuft dann unter <http://localhost:8501>. Das Bild-Seeding
 ist nach jedem frischen Checkout und nach Änderungen an `assets/images/animals/` einmal nötig
-(idempotent); bei `BILDSPEICHER_BACKEND=azure` entfällt es. Details, Aufbau und Konventionen:
-[ui/README.md](ui/README.md).
+(idempotent); bei `BILDSPEICHER_BACKEND=azure` entfällt es. Aufbau und Konventionen der
+Oberfläche stehen weiter oben in diesem Abschnitt.
 
 ### Qualitätssicherung
 
