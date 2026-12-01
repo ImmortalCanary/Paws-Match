@@ -72,10 +72,13 @@ resource acr 'Microsoft.ContainerRegistry/registries@2023-11-01-preview' = {
     name: 'Basic'
   }
   properties: {
-    // Admin-Zugangsdaten bewusst deaktiviert: GitHub Actions authentifiziert sich per
-    // OIDC-Foederation + AcrPush-Rollenzuweisung (siehe docs/deployment.md), kein
-    // dauerhaft gespeichertes Passwort.
-    adminUserEnabled: false
+    // Admin-Benutzer aktiviert: die hier verfuegbare "Express"-Container-Apps-Umgebung
+    // unterstuetzt keine Managed-Identity-basierte Registry-Authentifizierung
+    // (ExpressRegistrySystemIdentityNotSupported, siehe https://aka.ms/aca/express) - die
+    // Container App authentifiziert sich deshalb per Benutzername/Passwort (als
+    // Container-Apps-Secret, nie im Klartext im Template). GitHub Actions (Build-Stufe)
+    // nutzt weiterhin OIDC-Foederation + AcrPush-Rollenzuweisung, siehe docs/deployment.md.
+    adminUserEnabled: true
   }
 }
 
@@ -178,9 +181,6 @@ resource containerAppEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
 resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: containerAppName
   location: location
-  identity: {
-    type: 'SystemAssigned'
-  }
   properties: {
     managedEnvironmentId: containerAppEnv.id
     configuration: {
@@ -192,10 +192,15 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
       registries: [
         {
           server: acr.properties.loginServer
-          identity: 'system'
+          username: acr.listCredentials().username
+          passwordSecretRef: 'acr-password'
         }
       ]
       secrets: [
+        {
+          name: 'acr-password'
+          value: acr.listCredentials().passwords[0].value
+        }
         {
           name: 'db-password'
           value: appDbPassword
@@ -235,22 +240,12 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
   }
 }
 
-// GitHub Actions braucht AcrPush (Build-Stufe); die Container App braucht AcrPull
-// (Deploy-Stufe, ueber die System-Assigned Identity oben). AcrPush fuer die GitHub-OIDC-
-// Identitaet wird NICHT hier, sondern in docs/deployment.md per az-CLI zugewiesen, weil
-// die App-Registrierung/Service-Principal-ID fuer GitHub Actions ausserhalb dieser IaC
-// liegt (wird erst beim Einrichten der OIDC-Foederation angelegt).
-var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
-
-resource acrPullAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(acr.id, containerApp.id, acrPullRoleId)
-  scope: acr
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
-    principalId: containerApp.identity.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
+// GitHub Actions braucht AcrPush (Build-Stufe) - wird NICHT hier, sondern in
+// docs/deployment.md per az-CLI zugewiesen, weil die App-Registrierung/Service-Principal-ID
+// fuer GitHub Actions ausserhalb dieser IaC liegt (wird erst beim Einrichten der
+// OIDC-Foederation angelegt). Die Container App selbst zieht das Image ueber die
+// ACR-Admin-Zugangsdaten (siehe acr-password-Secret oben), keine eigene Rollenzuweisung
+// noetig.
 
 output containerRegistryLoginServer string = acr.properties.loginServer
 output mysqlServerName string = mysqlServer.name
