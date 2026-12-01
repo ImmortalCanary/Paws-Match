@@ -168,6 +168,16 @@ jobs:
         uses: azure/cli@v2
         with:
           inlineScript: |
+            # "az containerapp update --image" uebernimmt die Registry-Zugangsdaten nicht
+            # automatisch fuer den Image-Pull der neuen Revision - deshalb hier vor jedem
+            # Deploy explizit (erneut) gesetzt, bevor das Image aktualisiert wird.
+            ACR_PASSWORD=$(az acr credential show --name ${{ vars.ACR_NAME }} --query "passwords[0].value" -o tsv)
+            az containerapp registry set \
+              --name ${{ vars.CONTAINER_APP_NAME }} \
+              --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
+              --server ${{ vars.ACR_NAME }}.azurecr.io \
+              --username ${{ vars.ACR_NAME }} \
+              --password "$ACR_PASSWORD"
             az containerapp update \
               --name ${{ vars.CONTAINER_APP_NAME }} \
               --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
