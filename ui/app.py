@@ -29,6 +29,7 @@ from seiten import (  # noqa: E402
     admin_konten,
     admin_matching,
     anmelden,
+    archiv,
     benachrichtigungen,
     fragebogen,
     galerie,
@@ -110,6 +111,8 @@ def seiten() -> dict[str, list[st.Page]]:
                     url_path="uebersicht"),
             st.Page(mitarbeiter_tiere.zeige, title="Tiere verwalten", icon=":material/pets:",
                     url_path="tiere-verwalten"),
+            st.Page(archiv.zeige, title="Archiv", icon=":material/archive:",
+                    url_path="archiv"),
             st.Page(mitarbeiter_prozess.zeige, title="Bewerbungen & Vermittlung",
                     icon=":material/handshake:", url_path="vermittlung"),
         ]
