@@ -108,7 +108,7 @@ GRANT UPDATE ON paws_match.matching_einstellung TO 'paws_app'@'%';
 -- DELETE auf Konten in der Oberflaeche gefunden.
 GRANT INSERT, UPDATE ON paws_match.benutzerkonto TO 'paws_app'@'%';
 
--- --- Ausfuehrungsrecht: alle 11 Fachprozeduren (keine der beiden Testhilfsprozeduren aus
+-- --- Ausfuehrungsrecht: alle 12 Fachprozeduren (keine der beiden Testhilfsprozeduren aus
 -- 07_tests/00_testdaten_infrastruktur.sql - die sind nur fuer QA gegen die Testinstanz
 -- gedacht, nie fuer die Oberflaeche/Produktivinstanz).
 GRANT EXECUTE ON PROCEDURE paws_match.sp_vorschlaege_fuer_interessent TO 'paws_app'@'%';
@@ -119,6 +119,10 @@ GRANT EXECUTE ON PROCEDURE paws_match.sp_vermitteln TO 'paws_app'@'%';
 GRANT EXECUTE ON PROCEDURE paws_match.sp_vermittlung_beenden TO 'paws_app'@'%';
 GRANT EXECUTE ON PROCEDURE paws_match.sp_interessent_loeschen TO 'paws_app'@'%';
 GRANT EXECUTE ON PROCEDURE paws_match.sp_tier_loeschen TO 'paws_app'@'%';
+-- sp_tier_endgueltig_loeschen (05_prozeduren/12_termine_statuslogik.sql): endgueltiges Loeschen
+-- eines Tieres samt Bewerbungen, Terminen und Vermittlungen. Die Prozedur laeuft mit den Rechten
+-- ihres Definers, paws_app braucht dafuer also nur EXECUTE, kein DELETE auf diese Tabellen.
+GRANT EXECUTE ON PROCEDURE paws_match.sp_tier_endgueltig_loeschen TO 'paws_app'@'%';
 GRANT EXECUTE ON PROCEDURE paws_match.sp_termin_status_setzen TO 'paws_app'@'%';
 GRANT EXECUTE ON PROCEDURE paws_match.sp_tier_foto_setzen TO 'paws_app'@'%';
 GRANT EXECUTE ON PROCEDURE paws_match.sp_tier_foto_loeschen TO 'paws_app'@'%';
