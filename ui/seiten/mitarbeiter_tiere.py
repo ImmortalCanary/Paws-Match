@@ -127,7 +127,11 @@ def _foto_verarbeiten(
         st.error(str(fehler))
         return
 
-    neuer_schluessel = speicher.hochladen(ordner, tier_id, inhalt, content_type)
+    try:
+        neuer_schluessel = speicher.hochladen(ordner, tier_id, inhalt, content_type)
+    except Exception as fehler:  # z. B. Azure-SDK-/Netzwerkfehler, siehe ui/bildspeicher.py
+        st.error(f"Foto konnte nicht gespeichert werden: {fehler}")
+        return
     try:
         alter_schluessel = queries.tier_foto_setzen(
             tier_id, neuer_schluessel, content_type, len(inhalt),
@@ -478,9 +482,15 @@ def _formular(tier_id: int | None, standort_id: int | None) -> None:
             else:
                 bild_info = queries.tier_bild_fuer(tier_id)
                 if bild_info and bild_info.get("speicher_schluessel"):
-                    aktuelle_url = bildspeicher.speicher().url_fuer(
-                        bild_info["speicher_schluessel"]
-                    )
+                    try:
+                        aktuelle_url = bildspeicher.speicher().url_fuer(
+                            bild_info["speicher_schluessel"]
+                        )
+                    except Exception:
+                        # Erzeugen der Adresse fehlgeschlagen (z. B. Azure-Verbindungsfehler) -
+                        # wie ein fehlendes Foto behandeln statt das Bearbeitungsformular
+                        # abstuerzen zu lassen.
+                        aktuelle_url = None
                     if aktuelle_url:
                         st.image(aktuelle_url, width=200)
                     foto_entfernen = st.checkbox(

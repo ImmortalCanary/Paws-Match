@@ -1,0 +1,20 @@
+-- ACHTUNG: Dieses Skript loescht die komplette Datenbank paws_match unwiderruflich (alle
+-- Tabellen, Views, Prozeduren, Trigger, Daten). NUR MANUELL UND BEWUSST ausfuehren.
+--
+-- Dieses Skript ist NIEMALS Teil der normalen, nummerierten Installationsreihenfolge
+-- (README.md Abschnitt 3, Schritte 1-29/30, beginnend bei 01_datenbank_anlegen.sql). Der
+-- Dateiname beginnt deshalb bewusst mit "00_" statt mit "01_" o. ae.: er faellt damit weder
+-- in die Nummerierung der README-Installationstabelle, noch wird er von README-Anleitungen
+-- automatisch mitgenannt. Wer die SQL-Dateien gemaess README Schritt fuer Schritt ausfuehrt,
+-- fuehrt dieses Skript nie aus, ohne es explizit selbst auszuwaehlen.
+--
+-- Gedacht fuer:
+--   - die lokale MySQL-Testinstanz (QA-Workflow, Idempotenz-Tests, wiederholte
+--     Vollinstallationen) - scripts/reset_demo.sh ruft alle *.sql-Dateien in
+--     01_grundlage/ der Reihe nach auf (alphabetisch, "00_" also vor "01_"), dieses Skript
+--     uebernimmt dort bewusst die Rolle des vorherigen "DROP DATABASE" aus Schritt 1.
+--   - einen bewusst gewuenschten kompletten Neuaufbau durch ein Teammitglied von Hand.
+--
+-- NIEMALS gegen eine Datenbank mit echten/produktiven Daten ausfuehren, die erhalten bleiben
+-- sollen (z. B. eine oeffentliche Azure-Instanz) - siehe P0-4 in docs/architecture-review.md.
+DROP DATABASE IF EXISTS paws_match;

@@ -1,0 +1,174 @@
+# Drei-Stufen-Pipeline (Konzept aus docs/architecture-review.md Abschnitt 5):
+#   1. test  - bei jedem Push/PR, MySQL-Service-Container im Runner, volle Installation
+#              + alle SQL-Tests + pytest. Macht das Skip-Risiko aus F4/P0-5 strukturell
+#              unmoeglich, weil die Datenbank im CI immer vorhanden und befuellt ist.
+#   2. build - nur bei Merge nach main, nach bestandenen Tests: Image bauen, mit der
+#              Commit-SHA taggen und in die Azure Container Registry pushen.
+#   3. deploy - manuelles Freigabe-Gate ueber das GitHub Environment "production"
+#              (Reviewer: Product Owner), dann "az containerapp update" auf den neuen Tag.
+# Authentifizierung gegen Azure ueber OIDC-Foederation (azure/login), kein dauerhaft
+# gespeichertes Azure-Secret - siehe docs/deployment.md fuer die Einrichtung.
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: paws_match_ci_only
+          MYSQL_DATABASE: paws_match
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -uroot -ppaws_match_ci_only"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      PAWS_DB_HOST: 127.0.0.1
+      PAWS_DB_PORT: 3306
+      PAWS_DB_USER: root
+      PAWS_DB_PASSWORD: paws_match_ci_only
+      PAWS_DB_NAME: paws_match
+      PAWS_DB_IST_TESTDB: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: MySQL-Client installieren
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Datenbank installieren (Reihenfolge wie README.md Abschnitt 3; ohne 07_tests/08_oberflaeche-Admin-Sonderfall)
+        run: |
+          set -euo pipefail
+          MYSQL=(mysql -uroot -ppaws_match_ci_only -h127.0.0.1 -P3306 --default-character-set=utf8mb4)
+          for ordner in 01_grundlage 02_profil_ergaenzungen 03_demo_daten 04_matching 05_prozeduren 06_ausgabe; do
+            for datei in paws_and_match/"$ordner"/*.sql; do
+              # 00_datenbank_zuruecksetzen.sql (DROP DATABASE) ist bewusst nie Teil einer
+              # automatischen Installation - auch hier nicht, obwohl der MySQL-Service-
+              # Container im Runner ohnehin immer frisch ist (Konsistenz mit der im Code
+              # dokumentierten Invariante, siehe paws_and_match/01_grundlage/00_datenbank_zuruecksetzen.sql).
+              [ "$(basename "$datei")" = "00_datenbank_zuruecksetzen.sql" ] && continue
+              echo "== $datei =="
+              "${MYSQL[@]}" < "$datei"
+            done
+          done
+          # Nur die normale, automatisch geseedete Oberflaechen-Installation (Mitarbeiterkonten
+          # + lokales Admin-Demokonto fuer Tests); das separate, nie automatisch aufgerufene
+          # Skript fuer den produktiven MySQL-Anwendungsbenutzer wird hier bewusst NICHT
+          # mitgenommen (legt einen Server-Benutzer an, kein Teil der App-Installation).
+          for datei in paws_and_match/08_oberflaeche/0[12]_*.sql; do
+            [ -e "$datei" ] || continue
+            echo "== $datei =="
+            "${MYSQL[@]}" < "$datei"
+          done
+
+      - name: SQL-Tests ausfuehren
+        run: |
+          set -euo pipefail
+          MYSQL=(mysql -uroot -ppaws_match_ci_only -h127.0.0.1 -P3306 --default-character-set=utf8mb4)
+          for datei in paws_and_match/07_tests/*.sql; do
+            echo "== $datei =="
+            "${MYSQL[@]}" < "$datei"
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python-Abhaengigkeiten installieren
+        run: pip install --no-cache-dir -r ui/requirements.txt
+
+      - name: Demo-Tierfotos bereitstellen
+        run: python scripts/bilder_seed.py
+
+      - name: pytest ausfuehren
+        run: python -m pytest ui/tests -q --junitxml=pytest-results.xml
+
+      - name: Sicherstellen, dass keine Tests uebersprungen wurden (P0-5)
+        run: |
+          python - <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          baum = ET.parse("pytest-results.xml")
+          wurzel = baum.getroot()
+          suiten = wurzel.findall(".//testsuite") or [wurzel]
+          uebersprungen = sum(int(s.get("skipped", 0)) for s in suiten)
+          gelaufen = sum(int(s.get("tests", 0)) for s in suiten)
+          print(f"{gelaufen} Tests gelaufen, {uebersprungen} uebersprungen.")
+          if uebersprungen > 0:
+              print(
+                  "FEHLER: In der CI muessen alle pytest-Tests echt laufen (DB ist immer "
+                  "vorhanden) - uebersprungene Tests sind ein Zeichen fuer einen kaputten "
+                  "CI-Aufbau, kein gueltiges gruenes Ergebnis (siehe F4/P0-5).",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          if gelaufen == 0:
+              print("FEHLER: Keine Tests gelaufen.", file=sys.stderr)
+              sys.exit(1)
+          EOF
+
+  build:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Bei der Azure Container Registry anmelden
+        run: az acr login --name ${{ vars.ACR_NAME }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ vars.ACR_NAME }}.azurecr.io/paws-match-ui:${{ github.sha }}
+            ${{ vars.ACR_NAME }}.azurecr.io/paws-match-ui:latest
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Container App auf das neue Image aktualisieren
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az containerapp update \
+              --name ${{ vars.CONTAINER_APP_NAME }} \
+              --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
+              --image ${{ vars.ACR_NAME }}.azurecr.io/paws-match-ui:${{ github.sha }}

@@ -37,9 +37,17 @@ Goals:
 - **Files** are numbered and executed in the exact order listed in
   `README.md` section 3, in **one session** (Workbench or `mysql` CLI). If you add or
   rename a file, update that list (the verification step parses it).
-- **Idempotency:** step 1 runs `DROP DATABASE IF EXISTS paws_match` (full reinstall).
+- **Idempotency:** step 1 runs `CREATE DATABASE IF NOT EXISTS paws_match` (non-destructive
+  since P0-4, `docs/architecture-review.md`/ADR-4 – it never drops an existing database).
   Views: `CREATE OR REPLACE VIEW`. Procedures: `DROP PROCEDURE IF EXISTS` first.
-  Tables use plain `CREATE TABLE` (fresh DB guaranteed by step 1).
+  Tables use plain `CREATE TABLE`, which requires a genuinely empty/nonexistent database –
+  guaranteed on a true first install (step 1 then creates it), but **not** on a re-run
+  against an already-installed database (every `CREATE TABLE` fails loudly with "table
+  already exists" instead of silently wiping data, which is the intended fail-safe
+  behaviour). For a deliberate full reset/reinstall (local test instance, idempotency
+  testing), run `01_grundlage/00_datenbank_zuruecksetzen.sql` (`DROP DATABASE IF EXISTS`)
+  by hand first – it is never part of the numbered sequence itself.
+  `scripts/reset_demo.sh` does this automatically for the local test instance.
 - Procedures/triggers use `DELIMITER $$ ... $$` and end with `DELIMITER ;`.
 - Comments: one short line, only for what the code cannot say.
 - Do not add a separate application layer, ORMs or non-SQL tooling unless asked.

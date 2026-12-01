@@ -389,7 +389,14 @@ def tier_kopf(zeile: dict[str, Any]) -> None:
     kein serverseitiger Erreichbarkeits-Check bei jedem Seitenaufruf, der bei Azure-Latenz
     jede Seite verlangsamen wuerde.
     """
-    url = bildspeicher.speicher().url_fuer(zeile.get("speicher_schluessel"))
+    try:
+        url = bildspeicher.speicher().url_fuer(zeile.get("speicher_schluessel"))
+    except Exception:
+        # Erzeugen der (SAS-)Adresse selbst fehlgeschlagen (z. B. Azure-Verbindungsfehler) -
+        # wie ein fehlendes Foto behandeln statt die ganze Seite abstuerzen zu lassen; das
+        # client-seitige onerror-Fallback oben deckt nur spaeter nicht mehr ladbare URLs ab,
+        # nicht einen Fehler schon bei der Erzeugung.
+        url = None
     if url:
         ki_badge = (
             '<span class="pm-foto-ki">KI-generiertes Bild</span>'

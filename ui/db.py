@@ -19,6 +19,9 @@ ORDNER = Path(__file__).resolve().parent
 load_dotenv(ORDNER / ".env")
 
 # Standardwerte passen zum portablen Testserver aus context/ENTWICKLUNG.md, Abschnitt 7.
+# In Produktion (z. B. Azure Database for MySQL Flexible Server) PAWS_DB_USER/
+# PAWS_DB_PASSWORD NICHT auf root setzen, sondern auf den von der Datenbank-Rolle bereit-
+# gestellten Anwendungsbenutzer mit eingeschraenkten Rechten (siehe ui/.env.example).
 EINSTELLUNGEN = {
     "host": os.getenv("PAWS_DB_HOST", "127.0.0.1"),
     "port": int(os.getenv("PAWS_DB_PORT", "3399")),
@@ -26,6 +29,43 @@ EINSTELLUNGEN = {
     "password": os.getenv("PAWS_DB_PASSWORD", ""),
     "database": os.getenv("PAWS_DB_NAME", "paws_match"),
 }
+
+# TLS ist optional und standardmaessig AUS (leeres/fehlendes PAWS_DB_SSL_MODE), damit sich
+# das Verhalten gegenueber der lokalen Testinstanz (kein TLS) nicht aendert. Erst wenn
+# PAWS_DB_SSL_MODE gesetzt ist (z. B. fuer Azure Database for MySQL Flexible Server, das
+# TLS per require_secure_transport=ON erzwingt), werden ueberhaupt SSL-Kwargs an den
+# Connection-Pool uebergeben - siehe docs/architecture-review.md Abschnitt 6, P0-2.
+_SSL_MODI = {"DISABLED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY"}
+
+
+def _ssl_einstellungen() -> dict[str, Any]:
+    """TLS-Kwargs fuer MySQLConnectionPool aus PAWS_DB_SSL_MODE/PAWS_DB_SSL_CA ableiten.
+
+    Gibt ein leeres Dict zurueck, wenn PAWS_DB_SSL_MODE nicht gesetzt ist - dann bleiben die
+    Connection-Pool-Kwargs exakt wie vor Einfuehrung dieser Funktion (kein ssl_* uebergeben).
+    Die installierte mysql-connector-python-Version kennt kein "ssl_mode"-Kwarg mehr (nur
+    ssl_disabled/ssl_ca/ssl_verify_cert/ssl_verify_identity), daher die Uebersetzung hier.
+    """
+    modus = os.getenv("PAWS_DB_SSL_MODE", "").strip().upper()
+    if not modus:
+        return {}
+    if modus not in _SSL_MODI:
+        raise ValueError(
+            f"Ungueltiger PAWS_DB_SSL_MODE={modus!r}. Erlaubt: "
+            f"{', '.join(sorted(_SSL_MODI))} (oder leer lassen fuer kein TLS)."
+        )
+    if modus == "DISABLED":
+        return {"ssl_disabled": True}
+    kwargs: dict[str, Any] = {
+        "ssl_disabled": False,
+        "ssl_verify_cert": modus in ("VERIFY_CA", "VERIFY_IDENTITY"),
+        "ssl_verify_identity": modus == "VERIFY_IDENTITY",
+    }
+    ca_pfad = os.getenv("PAWS_DB_SSL_CA", "").strip()
+    if ca_pfad:
+        kwargs["ssl_ca"] = ca_pfad
+    return kwargs
+
 
 _pool: pooling.MySQLConnectionPool | None = None
 
@@ -52,9 +92,15 @@ def _pool_holen() -> pooling.MySQLConnectionPool:
                 autocommit=True,
                 time_zone="+00:00",
                 **EINSTELLUNGEN,
+                **_ssl_einstellungen(),
             )
         except mysql.connector.Error as fehler:
             raise DatenbankFehler(verstaendlicher_fehler(fehler), fehler) from fehler
+        except ValueError as fehler:
+            # Fehlkonfiguration (ungueltiger PAWS_DB_SSL_MODE), kein MySQL-Fehler, aber
+            # trotzdem als DatenbankFehler zeigen - so bekommt die Oberflaeche konsistent
+            # einen anzeigbaren Satz statt eines rohen Stacktrace.
+            raise DatenbankFehler(str(fehler), fehler) from fehler
     return _pool
 
 
@@ -221,6 +267,17 @@ def verstaendlicher_fehler(fehler: Exception) -> str:
         return (
             f"Keine Verbindung zur Datenbank ({EINSTELLUNGEN['host']}:{EINSTELLUNGEN['port']}). "
             "Läuft der MySQL-Server, und stimmen die Angaben in ui/.env?"
+        )
+    if nummer == 2026:  # CR_SSL_CONNECTION_ERROR
+        return (
+            "TLS-Verbindung zur Datenbank fehlgeschlagen. PAWS_DB_SSL_MODE/PAWS_DB_SSL_CA "
+            "in ui/.env prüfen (z. B. falscher CA-Pfad oder Server verlangt eine andere "
+            "TLS-Stufe als eingestellt)."
+        )
+    if nummer == 3159:  # ER_SECURE_TRANSPORT_REQUIRED
+        return (
+            "Die Datenbank verlangt eine verschlüsselte Verbindung (TLS). Bitte "
+            "PAWS_DB_SSL_MODE in ui/.env setzen (z. B. REQUIRED oder VERIFY_IDENTITY)."
         )
     if nummer == 1045:
         return "Anmeldung an der Datenbank fehlgeschlagen: Benutzer oder Passwort in ui/.env prüfen."

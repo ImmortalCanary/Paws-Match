@@ -45,7 +45,11 @@ fi
 
 # Installationsordner in der Reihenfolge aus README.md Abschnitt 3, Dateien je Ordner dynamisch
 # per Glob ermittelt (nicht hartkodiert) - 07_tests wird bewusst ausgelassen (Testkampagne,
-# nicht Teil der Demo-Reinstallation).
+# nicht Teil der Demo-Reinstallation). Der Glob auf 01_grundlage/*.sql erfasst dabei bewusst
+# auch 00_datenbank_zuruecksetzen.sql (alphabetisch vor 01_...) - das uebernimmt hier gezielt
+# die Rolle des frueheren "DROP DATABASE" aus Schritt 1 (P0-4, siehe README.md Abschnitt 3);
+# dieses Skript ist der bewusste, manuelle Aufrufer dieses sonst nie automatisch
+# eingebundenen Reset-Skripts.
 ORDNER=(
   "01_grundlage"
   "02_profil_ergaenzungen"
@@ -63,11 +67,17 @@ for ordner in "${ORDNER[@]}"; do
   done
 done
 
-BENUTZERKONTEN="$REPO_WURZEL/paws_and_match/08_oberflaeche/01_benutzerkonten.sql"
-if [ -f "$BENUTZERKONTEN" ]; then
-  echo "== $BENUTZERKONTEN =="
-  "$MYSQL" "${MYSQL_ARGS[@]}" < "$BENUTZERKONTEN"
-fi
+# Lokale Demo-Reinstallation: bewusst beide Benutzerkonten-Skripte (Mitarbeiterkonten +
+# Adminkonto) ausfuehren, in dieser Reihenfolge - anders als ein kuenftiger oeffentlicher
+# Azure-Installationspfad, der nur 01_benutzerkonten.sql ausfuehrt (P0-3, README.md
+# Abschnitt 3, docs/architecture-review.md ADR-5).
+for datei in "01_benutzerkonten.sql" "02_admin_konto.sql"; do
+  BENUTZERKONTEN_DATEI="$REPO_WURZEL/paws_and_match/08_oberflaeche/$datei"
+  if [ -f "$BENUTZERKONTEN_DATEI" ]; then
+    echo "== $BENUTZERKONTEN_DATEI =="
+    "$MYSQL" "${MYSQL_ARGS[@]}" < "$BENUTZERKONTEN_DATEI"
+  fi
+done
 
 PYTHON="$REPO_WURZEL/.venv/Scripts/python.exe"
 if [ ! -x "$PYTHON" ]; then
