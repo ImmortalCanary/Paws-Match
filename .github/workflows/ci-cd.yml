@@ -1,14 +1,3 @@
-# Drei-Stufen-Pipeline (Konzept aus docs/architecture-review.md Abschnitt 5):
-#   1. test  - bei jedem Push/PR, MySQL-Service-Container im Runner, volle Installation
-#              + alle SQL-Tests + pytest. Macht das Skip-Risiko aus F4/P0-5 strukturell
-#              unmoeglich, weil die Datenbank im CI immer vorhanden und befuellt ist.
-#   2. build - nur bei Merge nach main, nach bestandenen Tests: Image bauen, mit der
-#              Commit-SHA taggen und in die Azure Container Registry pushen.
-#   3. deploy - manuelles Freigabe-Gate ueber das GitHub Environment "production"
-#              (Reviewer: Product Owner), dann "az containerapp update" auf den neuen Tag.
-# Authentifizierung gegen Azure ueber OIDC-Foederation (azure/login), kein dauerhaft
-# gespeichertes Azure-Secret - siehe docs/deployment.md fuer die Einrichtung.
-
 name: CI/CD
 
 on:
@@ -50,25 +39,17 @@ jobs:
       - name: MySQL-Client installieren
         run: sudo apt-get update && sudo apt-get install -y mysql-client
 
-      - name: Datenbank installieren (Reihenfolge wie README.md Abschnitt 3; ohne 07_tests/08_oberflaeche-Admin-Sonderfall)
+      - name: Datenbank installieren
         run: |
           set -euo pipefail
           MYSQL=(mysql -uroot -ppaws_match_ci_only -h127.0.0.1 -P3306 --default-character-set=utf8mb4)
           for ordner in 01_grundlage 02_profil_ergaenzungen 03_demo_daten 04_matching 05_prozeduren 06_ausgabe; do
             for datei in paws_and_match/"$ordner"/*.sql; do
-              # 00_datenbank_zuruecksetzen.sql (DROP DATABASE) ist bewusst nie Teil einer
-              # automatischen Installation - auch hier nicht, obwohl der MySQL-Service-
-              # Container im Runner ohnehin immer frisch ist (Konsistenz mit der im Code
-              # dokumentierten Invariante, siehe paws_and_match/01_grundlage/00_datenbank_zuruecksetzen.sql).
               [ "$(basename "$datei")" = "00_datenbank_zuruecksetzen.sql" ] && continue
               echo "== $datei =="
               "${MYSQL[@]}" < "$datei"
             done
           done
-          # Nur die normale, automatisch geseedete Oberflaechen-Installation (Mitarbeiterkonten
-          # + lokales Admin-Demokonto fuer Tests); das separate, nie automatisch aufgerufene
-          # Skript fuer den produktiven MySQL-Anwendungsbenutzer wird hier bewusst NICHT
-          # mitgenommen (legt einen Server-Benutzer an, kein Teil der App-Installation).
           for datei in paws_and_match/08_oberflaeche/0[12]_*.sql; do
             [ -e "$datei" ] || continue
             echo "== $datei =="
@@ -110,12 +91,7 @@ jobs:
           gelaufen = sum(int(s.get("tests", 0)) for s in suiten)
           print(f"{gelaufen} Tests gelaufen, {uebersprungen} uebersprungen.")
           if uebersprungen > 0:
-              print(
-                  "FEHLER: In der CI muessen alle pytest-Tests echt laufen (DB ist immer "
-                  "vorhanden) - uebersprungene Tests sind ein Zeichen fuer einen kaputten "
-                  "CI-Aufbau, kein gueltiges gruenes Ergebnis (siehe F4/P0-5).",
-                  file=sys.stderr,
-              )
+              print("FEHLER: In der CI muessen alle pytest-Tests echt laufen.", file=sys.stderr)
               sys.exit(1)
           if gelaufen == 0:
               print("FEHLER: Keine Tests gelaufen.", file=sys.stderr)
@@ -139,7 +115,7 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Bei der Azure Container Registry anmelden
-        run: az acr login --name ${{ vars.ACR_NAME }}
+        run: az acr login --name "${{ vars.ACR_NAME }}"
 
       - uses: docker/build-push-action@v6
         with:
@@ -170,26 +146,24 @@ jobs:
           inlineScript: |
             set -euo pipefail
 
-            ACR_SERVER="pawsmatchacrxfyxvaha3woms.azurecr.io"
+            ACR_NAME="${{ vars.ACR_NAME }}"
+            ACR_SERVER="${ACR_NAME}.azurecr.io"
+            APP_NAME="${{ vars.CONTAINER_APP_NAME }}"
+            RESOURCE_GROUP="${{ vars.AZURE_RESOURCE_GROUP }}"
 
-            ACR_USERNAME=$(az acr credential show \
-              --name "pawsmatchacrxfyxvaha3woms" \
-              --query "username" \
-              --output tsv)
+            test -n "$ACR_NAME"
+            test -n "$APP_NAME"
+            test -n "$RESOURCE_GROUP"
 
-            ACR_PASSWORD=$(az acr credential show \
-              --name "pawsmatchacrxfyxvaha3woms" \
-              --query "passwords[0].value" \
-              --output tsv)
-
+            # The Container App pulls images using its system-assigned identity.
+            # The AcrPull role and this identity are configured in infra/main.bicep.
             az containerapp registry set \
-              --name "pawsmatch-app" \
-              --resource-group "rg-paws-match" \
+              --name "$APP_NAME" \
+              --resource-group "$RESOURCE_GROUP" \
               --server "$ACR_SERVER" \
-              --username "$ACR_USERNAME" \
-              --password "$ACR_PASSWORD"
+              --identity system
 
             az containerapp update \
-              --name "pawsmatch-app" \
-              --resource-group "rg-paws-match" \
+              --name "$APP_NAME" \
+              --resource-group "$RESOURCE_GROUP" \
               --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}"
