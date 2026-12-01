@@ -2283,7 +2283,7 @@ Bewusst nicht umgesetzt (Details: `team/roadmap.md` und Abschnitt 12):
 | 3 | bei Bello „Warum passt das?“ öffnen | 83,0 %, elf Balken mit Gewichten und Datenabdeckung |
 | 4 | abmelden, `profil19@example.org` laden, Reiter „Alle Tiere“, Bello ansehen | ausgeschlossen, Katzenverträglichkeit und Erfahrung als Gründe |
 | 5 | Interessent `profil4@example.org`: „Meine Bewerbungen“, Termin für Pino bestätigen | Terminstatus wird `bestaetigt`, Benachrichtigung erscheint |
-| 6 | als `team4@example.org` (Passwort `paws2026`) „Bewerbungen & Vermittlung“: Pino reservieren, dann vermitteln | Vermittlung abgeschlossen, Nachkontrolle in 365 Tagen vorgeschlagen |
+| 6 | als `team4@example.org` (Zugangsdaten siehe Abschnitt 16) „Bewerbungen & Vermittlung“: Pino reservieren, dann vermitteln | Vermittlung abgeschlossen, Nachkontrolle in 365 Tagen vorgeschlagen |
 | 7 | optional: Vermittlung als Rückgabe beenden | Pino ist wieder verfügbar, die Historie bleibt |
 | 8 | als `admin@example.org` die Seite „Matching-Einstellungen“ öffnen, Mindestscore verschieben | Vorschau zeigt sofort die neue Zahl der Vorschläge, Gewichtssumme ungleich 100 wird abgelehnt |
 
@@ -2575,7 +2575,8 @@ bleiben bei `ae/oe/ue/ss`. Im Tier-Formular (`seiten/mitarbeiter_tiere.py`) steh
 Tierart-Auswahl bewusst außerhalb des `st.form` (das wertet Felder erst beim Absenden aus) –
 erst dadurch kann die Rasse-Liste sofort auf die gewählte Tierart gefiltert werden
 (`queries.rassen(tierart_id)`), ebenso die Gesundheitsmerkmal-Liste und die angezeigten
-Gewichts-/Geburtsdatum-Grenzen (`queries.grenzwerte`, Tabelle `tierart_grenzwert`). Verbindlich
+Gewichts-/Geburtsdatum-Grenzen (`queries.grenzwerte`, Tabelle `tierart_grenzwert`). Ohne gewählte Tierart bzw. ohne
+hinterlegte Grenzwertzeile gelten großzügige Standardwerte als Fallback – verbindlich
 geprüft wird in jedem Fall erst in der Datenbank (Trigger/FK).
 
 ### Rollen und was sie sehen
@@ -2649,7 +2650,9 @@ cp ui/.env.example ui/.env        # Host, Port, Benutzer, Passwort eintragen
 Zugangsdaten stehen in `ui/.env` (nicht im Repository); die Voreinstellung passt zum
 lokalen Testserver auf Port 3399. Die App läuft dann unter <http://localhost:8501>. Das Bild-Seeding
 ist nach jedem frischen Checkout und nach Änderungen an `assets/images/animals/` einmal nötig
-(idempotent); bei `BILDSPEICHER_BACKEND=azure` entfällt es. Aufbau und Konventionen der
+(idempotent): `ui/static/tierfotos/` ist nur die Laufzeit-Ablage, wird nicht eingecheckt
+(siehe `.gitignore`) und muss deshalb jedes Mal neu befüllt werden; bei
+`BILDSPEICHER_BACKEND=azure` entfällt dieser Schritt. Aufbau und Konventionen der
 Oberfläche stehen weiter oben in diesem Abschnitt.
 
 ### Qualitätssicherung
