@@ -173,22 +173,22 @@ jobs:
             # Deploy explizit (erneut) gesetzt, bevor das Image aktualisiert wird.
             ACR_USERNAME=$(az acr credential show --name ${{ vars.ACR_NAME }} --query "username" -o tsv)
             ACR_PASSWORD=$(az acr credential show --name ${{ vars.ACR_NAME }} --query "passwords[0].value" -o tsv)
-            az containerapp registry set \
-              --name ${{ vars.CONTAINER_APP_NAME }} \
-              --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
-              --server ${{ vars.ACR_NAME }}.azurecr.io \
-              --username "$ACR_USERNAME" \
-              --password "$ACR_PASSWORD"
 
-            # Azure braucht nach "registry set" manchmal einen Moment, bis die
-            # Registry-Zugangsdaten fuer einen neuen Image-Pull wirklich uebernommen sind
-            # (Kontrollebenen-Propagation) - deshalb hier mit kurzen Wartezeiten wiederholen,
-            # statt beim ersten "Authentication failed" sofort aufzugeben.
+            # "az containerapp registry set" loest selbst schon einen Revision-Versuch aus
+            # (nicht erst das nachfolgende "update") - genau der kann an einer kurzen
+            # Kontrollebenen-Propagationsverzoegerung scheitern ("Authentication failed").
+            # Deshalb beide Befehle zusammen wiederholen, nicht nur "update" allein.
             for versuch in 1 2 3 4 5; do
-              if az containerapp update \
-                --name ${{ vars.CONTAINER_APP_NAME }} \
-                --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
-                --image ${{ vars.ACR_NAME }}.azurecr.io/paws-match-ui:${{ github.sha }}; then
+              if az containerapp registry set \
+                   --name ${{ vars.CONTAINER_APP_NAME }} \
+                   --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
+                   --server ${{ vars.ACR_NAME }}.azurecr.io \
+                   --username "$ACR_USERNAME" \
+                   --password "$ACR_PASSWORD" \
+                 && az containerapp update \
+                   --name ${{ vars.CONTAINER_APP_NAME }} \
+                   --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
+                   --image ${{ vars.ACR_NAME }}.azurecr.io/paws-match-ui:${{ github.sha }}; then
                 exit 0
               fi
               echo "Versuch $versuch fehlgeschlagen, warte 20 Sekunden auf Registry-Propagation..."
