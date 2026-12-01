@@ -17,8 +17,11 @@ targetScope = 'resourceGroup'
 @maxLength(10)
 param namePrefix string = 'pawsmatch'
 
-@description('Azure-Region. Vor dem Deployment pruefen, ob MySQL Flexible Server 8.4 dort waehlbar ist (sonst mysqlVersion auf 8.0 lassen, siehe docs/deployment.md).')
+@description('Azure-Region fuer ACR/Storage/Log Analytics/Container Apps. Vor dem Deployment pruefen, ob MySQL Flexible Server 8.4 dort waehlbar ist (sonst mysqlVersion auf 8.0 lassen, siehe docs/deployment.md).')
 param location string = resourceGroup().location
+
+@description('Eigene Region fuer den MySQL Flexible Server. Manche Subscriptions (z. B. Azure for Students) erlauben MySQL Flexible Server nur in einer Teilmenge der sonst erlaubten Regionen - Standard ist dieselbe Region wie der Rest, bei Bedarf unabhaengig ueberschreibbar, ohne die bereits erfolgreich angelegten Ressourcen in "location" neu deployen zu muessen.')
+param mysqlLocation string = location
 
 @description('MySQL-Serverversion. Architecture-Review hat 8.4 als verfuegbar verifiziert; 8.0 ist die sichere Rueckfalloption, falls 8.4 in der gewaehlten Region/zum Zeitpunkt des Deployments nicht waehlbar ist.')
 @allowed([
@@ -107,7 +110,7 @@ resource tierfotosContainer 'Microsoft.Storage/storageAccounts/blobServices/cont
 
 resource mysqlServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
   name: mysqlServerName
-  location: location
+  location: mysqlLocation
   sku: {
     name: mysqlSkuName
     tier: 'Burstable'
