@@ -10,6 +10,10 @@ import db
 import labels
 import queries
 
+# Nur diese Terminstatus gelten als "geplant"; stornierte und abgesagte Termine (z. B. nach
+# Rueckzug oder Ablehnung einer Bewerbung) gehoeren nicht mehr in die Terminvorschau.
+_AKTIVE_TERMINSTATUS = ("vorgeschlagen", "bestaetigt")
+
 
 def zeige() -> None:
     auth.require(auth.MITARBEITER)
@@ -25,7 +29,10 @@ def zeige() -> None:
     try:
         tiere = queries.tiere(nur_verfuegbar=False, standort_id=standort_id)
         offene = queries.bewerbungen(standort_id=standort_id, nur_laufende=True)
-        naechste = queries.termine(standort_id=standort_id, ab_jetzt=True)
+        naechste = [
+            t for t in queries.termine(standort_id=standort_id, ab_jetzt=True)
+            if t.get("status") in _AKTIVE_TERMINSTATUS
+        ]
         laufende = queries.vermittlungen(standort_id=standort_id, nur_aktive=True)
     except db.DatenbankFehler as fehler:
         bausteine.fehler_anzeigen(fehler)

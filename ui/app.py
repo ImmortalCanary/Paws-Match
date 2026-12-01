@@ -37,10 +37,10 @@ from seiten import (  # noqa: E402
     meine_bewerbungen,
     merkliste,
     mitarbeiter_prozess,
-    mitarbeiter_tiere,
     mitarbeiter_uebersicht,
     start,
     tierdetail,
+    tiere_verwalten,
 )
 
 
@@ -109,7 +109,7 @@ def seiten() -> dict[str, list[st.Page]]:
         bereiche["Tierheim"] = [
             st.Page(mitarbeiter_uebersicht.zeige, title="Übersicht", icon=":material/bar_chart:",
                     url_path="uebersicht"),
-            st.Page(mitarbeiter_tiere.zeige, title="Tiere verwalten", icon=":material/pets:",
+            st.Page(tiere_verwalten.zeige, title="Tiere verwalten", icon=":material/pets:",
                     url_path="tiere-verwalten"),
             st.Page(archiv.zeige, title="Archiv", icon=":material/archive:",
                     url_path="archiv"),
