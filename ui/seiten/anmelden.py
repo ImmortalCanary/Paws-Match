@@ -32,16 +32,3 @@ def zeige() -> None:
         auth.anmelden(konto)
         bausteine.flash_setzen(f"Willkommen, {konto.get('mitarbeiter_name') or konto['email']}!")
         bausteine.zur_seite("uebersicht" if konto["rolle"] == auth.MITARBEITER else "matching")
-
-    with st.expander("Demokonten für die Vorführung"):
-        st.markdown(
-            """
-| Konto | Rolle | Passwort |
-|---|---|---|
-| `team1@example.org` … `team10@example.org` | Mitarbeitende (je ein Standort) | `paws2026` |
-| `admin@example.org` | Administration | `paws2026` |
-
-Die Konten legt das Skript `paws_and_match/08_oberflaeche/01_benutzerkonten.sql` an.
-Sie gelten ausschließlich für den lokalen Testbetrieb.
-            """
-        )
