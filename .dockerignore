@@ -1,0 +1,28 @@
+# Git/Agenten-Metadaten
+.git/
+.github/
+.claude/
+CLAUDE.md
+team/
+
+# Dokumentation/Berichte (nicht fuer das Laufzeit-Image noetig)
+context/
+docs/
+
+# Datenbankschicht laeuft nicht im Container (separater Azure-MySQL-Dienst)
+paws_and_match/
+
+# Python-Laufzeitreste
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+
+# UI-Tests brauchen keine DB im Image und vergroessern es nur unnoetig
+ui/tests/
+
+# Laufzeit-Ablage der Tierfotos (wird beim Start per bilder_seed.py neu befuellt)
+ui/static/tierfotos/
+
+# Lokale Zugangsdaten duerfen nie ins Image
+ui/.env

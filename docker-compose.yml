@@ -1,0 +1,41 @@
+# Rein lokale Paritaetstests: App-Container + Wegwerf-MySQL-8.4-Container. Beruehrt nicht
+# den bestehenden QA-Workflow gegen die portable Windows-Testinstanz (context/ENTWICKLUNG.md
+# Abschnitt 7) - das bleibt der verbindliche Testweg. Siehe docs/deployment.md.
+#
+# Start: docker compose up --build
+# Die App ist danach unter http://localhost:8501 erreichbar, sobald die Datenbank beim
+# allerersten Start einmalig durchinstalliert wurde (docker/mysql-init/00-install.sh).
+# Zugangsdaten hier sind bewusste Wegwerf-Werte fuer den lokalen Compose-Stack, keine
+# Produktivgeheimnisse.
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: paws_match_compose_only
+    volumes:
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d
+      - ./paws_and_match:/docker-entrypoint-initdb.d/sql:ro
+      - paws_match_compose_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-uroot", "-ppaws_match_compose_only"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    environment:
+      PAWS_DB_HOST: db
+      PAWS_DB_PORT: "3306"
+      PAWS_DB_USER: root
+      PAWS_DB_PASSWORD: paws_match_compose_only
+      PAWS_DB_NAME: paws_match
+      BILDSPEICHER_BACKEND: lokal
+
+volumes:
+  paws_match_compose_db:
