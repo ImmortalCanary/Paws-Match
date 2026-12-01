@@ -164,32 +164,32 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Container App auf das neue Image aktualisieren
+            - name: Container App auf das neue Image aktualisieren
         uses: azure/cli@v2
         with:
           inlineScript: |
-  set -euo pipefail
+            set -euo pipefail
 
-  ACR_SERVER="pawsmatchacrxfyxvaha3woms.azurecr.io"
+            ACR_SERVER="pawsmatchacrxfyxvaha3woms.azurecr.io"
 
-  ACR_USERNAME=$(az acr credential show \
-    --name "pawsmatchacrxfyxvaha3woms" \
-    --query "username" \
-    --output tsv)
+            ACR_USERNAME=$(az acr credential show \
+              --name "pawsmatchacrxfyxvaha3woms" \
+              --query "username" \
+              --output tsv)
 
-  ACR_PASSWORD=$(az acr credential show \
-    --name "pawsmatchacrxfyxvaha3woms" \
-    --query "passwords[0].value" \
-    --output tsv)
+            ACR_PASSWORD=$(az acr credential show \
+              --name "pawsmatchacrxfyxvaha3woms" \
+              --query "passwords[0].value" \
+              --output tsv)
 
-  az containerapp registry set \
-    --name "pawsmatch-app" \
-    --resource-group "rg-paws-match" \
-    --server "$ACR_SERVER" \
-    --username "$ACR_USERNAME" \
-    --password "$ACR_PASSWORD"
+            az containerapp registry set \
+              --name "pawsmatch-app" \
+              --resource-group "rg-paws-match" \
+              --server "$ACR_SERVER" \
+              --username "$ACR_USERNAME" \
+              --password "$ACR_PASSWORD"
 
-  az containerapp update \
-    --name "pawsmatch-app" \
-    --resource-group "rg-paws-match" \
-    --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}"
+            az containerapp update \
+              --name "pawsmatch-app" \
+              --resource-group "rg-paws-match" \
+              --image "$ACR_SERVER/paws-match-ui:${{ github.sha }}"
