@@ -104,17 +104,23 @@ paws_and_match/
 in **einer** Sitzung ausführen (MySQL Workbench oder `mysql`-Konsole, Zeichensatz UTF-8).
 Man braucht MySQL 8.0.16 oder neuer (wegen CHECK-Constraints, CTEs und `JSON_TABLE`); Zielversion
 und Testsystem ist MySQL 8.4.13. Für die drei UI-Rollen Interessent, Mitarbeitende und
-Administration folgt anschließend als Schritt 29 das Benutzerkonten-Skript (siehe unten und
-Abschnitt 16).
+Administration folgt anschließend als Schritt 29 das Benutzerkonten-Skript (Mitarbeiterkonten)
+und optional als Schritt 30 das Adminkonto-Skript (siehe unten und Abschnitt 16).
 
-**Achtung:** Schritt 1 löscht eine vorhandene Datenbank `paws_match` komplett und legt sie neu
-an. Dadurch kann man die Installation beliebig oft wiederholen, alte Daten sind danach aber
-weg. Views werden mit `CREATE OR REPLACE` angelegt, Prozeduren vorher mit `DROP ... IF EXISTS`
-entfernt.
+**Nicht-destruktiv:** Schritt 1 (`CREATE DATABASE IF NOT EXISTS`) legt die Datenbank `paws_match`
+nur an, falls sie noch nicht existiert, und löscht dabei nie vorhandene Daten. Dadurch ist die
+normale Installationsreihenfolge sicher gegen versehentlichen Komplettverlust durch einen
+erneuten Lauf (z. B. in CI/Produktivbetrieb). Views werden mit `CREATE OR REPLACE` angelegt,
+Prozeduren vorher mit `DROP ... IF EXISTS` entfernt - beides bleibt wiederholbar, ohne Daten zu
+verlieren. Für einen bewusst gewünschten kompletten Neuaufbau (lokale Testinstanz,
+Idempotenz-Tests, Demo-Reinstallation) gibt es das separate, **nie automatisch aufgerufene**
+Skript `01_grundlage/00_datenbank_zuruecksetzen.sql` (`DROP DATABASE IF EXISTS`) - das muss vor
+Schritt 1 bewusst von Hand ausgeführt werden, und genau das übernimmt
+`scripts/reset_demo.sh` für die lokale Testinstanz automatisch (siehe dort).
 
 | Schritt | Datei | Was passiert |
 |---|---|---|
-| 1 | `01_grundlage/01_datenbank_anlegen.sql` | Datenbank neu anlegen (UTF-8) |
+| 1 | `01_grundlage/01_datenbank_anlegen.sql` | Datenbank anlegen, falls noch nicht vorhanden (UTF-8, nicht-destruktiv) |
 | 2 | `01_grundlage/02_orte_anlegen.sql` | Bundesländer, Berlin, Bezirke, Ortsteile, Bezirkserkennung |
 | 3 | `01_grundlage/03_tabellen_anlegen.sql` | 21 Basistabellen (u. a. Bewerbung, Termin, Vermittlung, `benachrichtigung`, `tier_bild`) und 12 Trigger |
 | 4 | `01_grundlage/04_stammdaten_anlegen.sql` | Tierarten, Charaktereigenschaften, Bedürfnisse |
@@ -142,12 +148,29 @@ entfernt.
 | 26 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
 | 27 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
 | 28 | `07_tests/04_extrem_tests.sql` | 181 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score, Robustheit, AP7-Plausibilitätsgrenzen) |
-| 29 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten und 1 Adminkonto |
+| 29 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten |
+| 30 | `08_oberflaeche/02_admin_konto.sql` | optional, nur für die Oberfläche: 1 Adminkonto (auf einer künftigen öffentlichen Instanz bewusst ausgelassen, siehe unten) |
 
-Schritt 29 läuft bewusst **nach** den Tests, die Schritte 1 bis 28 bleiben davon unberührt. Da
-Schritt 1 die Datenbank löscht, muss Schritt 29 nach jeder Neuinstallation erneut ausgeführt
-werden. Die Testskripte (24 bis 28) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
+Schritt 29/30 laufen bewusst **nach** den Tests, die Schritte 1 bis 28 bleiben davon unberührt.
+Weil Schritt 1 nicht mehr destruktiv ist, reicht es, Schritt 29/30 einmalig nach der ersten
+Installation auszuführen; nur nach einem bewussten kompletten Neuaufbau (siehe oben,
+`01_grundlage/00_datenbank_zuruecksetzen.sql`) müssen sie erneut laufen. Schritt 30 ist dabei
+bewusst ein eigener, optionaler Schritt: Für eine künftige öffentlich erreichbare Instanz
+(Azure) wird **nur** Schritt 29 ausgeführt, Schritt 30 (Adminkonto `admin@example.org`) bleibt
+dort aus - der Admin-Demozugang soll online nicht automatisch mitgeseedet werden, die
+Mitarbeiter-Demokonten bleiben online nutzbar (Product-Owner-Entscheidung, siehe
+`team/decisions.md` 2026-11-29/2026-12-01 und `docs/architecture-review.md` P0-3/ADR-5). Für
+die lokale Testinstanz und Präsentationen weiterhin bewusst beide Schritte ausführen. Die
+Testskripte (24 bis 28) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
 (`ALLE ... TESTS BESTANDEN`); Details in [Abschnitt 11](#11-tests).
+
+**Least-Privilege-Anwendungsbenutzer (nicht Teil der nummerierten Reihenfolge):** Für eine
+Produktiv-/Azure-Installation legt `08_oberflaeche/03_anwendungsbenutzer_anlegen.sql` einen
+dedizierten MySQL-Benutzer mit eingeschränkten Rechten an (statt `root`, siehe `ui/.env.example`
+und `docs/architecture-review.md` P0-1) - direkte Tabellenrechte nur auf die Tabellen, auf die
+die Oberfläche nachweislich direkt schreibt, plus `EXECUTE` auf die 11 Fachprozeduren, keine
+DDL-Rechte. Dieses Skript wird separat/manuell bei der Produktivinstallation ausgeführt, nie als
+Teil der normalen Reihenfolge oder von `scripts/reset_demo.sh`.
 
 ---
 
@@ -221,7 +244,7 @@ erDiagram
 ```
 
 Die 40 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 41. Tabelle
-`benutzerkonto` aus dem optionalen UI-Setup (Schritt 29, siehe Abschnitt 16).
+`benutzerkonto` aus dem optionalen UI-Setup (Schritt 29/30, siehe Abschnitt 16).
 
 | Gruppe | Tabellen | Anzahl |
 |---|---|---|
@@ -239,7 +262,7 @@ Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
 
 ### 4.2 Gruppe A: Organisation
 
-Zu dieser Gruppe zeigt das Diagramm auch `benutzerkonto`, die 41. Tabelle aus dem optionalen UI-Setup (Schritt 29).
+Zu dieser Gruppe zeigt das Diagramm auch `benutzerkonto`, die 41. Tabelle aus dem optionalen UI-Setup (Schritt 29/30).
 
 Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
 
@@ -332,7 +355,7 @@ erDiagram
 | standort_id | FK → standort | Arbeitsort (darf nur Tiere dieses Standorts vermitteln) |
 | name, email | VARCHAR | fiktives Demo-Team mit example.org-Adresse |
 
-**`benutzerkonto`** (optional, Schritt 29): Anmeldung der Mitarbeitenden und Administration
+**`benutzerkonto`** (optional, Schritt 29/30): Anmeldung der Mitarbeitenden und Administration
 
 | Spalte | Typ | Bedeutung |
 |---|---|---|
@@ -2625,17 +2648,29 @@ Datenbank per Trigger (Abschnitt 5), die Oberfläche allein wäre dafür nicht g
 Die Datenbank kannte ursprünglich keine Passwörter. Dafür gibt es als Schritt 29 das Skript
 `paws_and_match/08_oberflaeche/01_benutzerkonten.sql`: eine Tabelle `benutzerkonto`
 (E-Mail, bcrypt-Hash, Rolle `mitarbeiter` oder `admin`, Verweis auf `mitarbeiter`) und je ein
-Demokonto pro Mitarbeiter (10) plus ein Adminkonto. Ein CHECK stellt sicher, dass Admins an keinem
-Standort hängen und Mitarbeiterkonten immer an einem. Das Skript läuft **nach** den Testskripten,
-die Schritte 1 bis 28 bleiben also unberührt. Da Schritt 1 die Datenbank löscht, muss Schritt 29
-nach jeder Neuinstallation erneut ausgeführt werden. Interessenten melden sich nur mit ihrer
-E-Mail-Adresse an (Demoprofile `profil1@example.org` bis `profil20@example.org`).
+Demokonto pro Mitarbeiter (10). Das Adminkonto liegt seit der Azure-Deployment-Vorbereitung
+(P0-3) in einem eigenen, optionalen Schritt 30
+(`paws_and_match/08_oberflaeche/02_admin_konto.sql`): lokal/für Präsentationen weiterhin
+zusätzlich ausgeführt, auf einer künftigen öffentlich erreichbaren Instanz aber bewusst
+ausgelassen, damit dort niemand ungeprüft als Admin Matching-Gewichte/Mindestscore ändern kann
+(Mitarbeiter-Demokonten bleiben online nutzbar). Ein CHECK stellt sicher, dass Admins an keinem
+Standort hängen und Mitarbeiterkonten immer an einem. Beide Skripte laufen **nach** den
+Testskripten, die Schritte 1 bis 28 bleiben also unberührt. Weil Schritt 1 nicht mehr
+destruktiv ist, müssen Schritt 29/30 nur nach einem bewusst herbeigeführten kompletten Neuaufbau
+erneut ausgeführt werden (Abschnitt 3). Interessenten melden sich nur mit ihrer E-Mail-Adresse
+an (Demoprofile `profil1@example.org` bis `profil20@example.org`).
 
 Die Zugangsdaten der Demokonten stehen bewusst nicht öffentlich in diesem Repository (weder hier
-noch in der Oberfläche selbst); sie sind im Seed-Skript
-`paws_and_match/08_oberflaeche/01_benutzerkonten.sql` angelegt und nur dem Entwicklungsteam
-bekannt. Eine Sitzung endet nach 20 Minuten ohne Aktivität. Eine Sperre nach falschen
-Passwörtern gibt es noch nicht (Abschnitt 12).
+noch in der Oberfläche selbst); sie sind in den Seed-Skripten
+`paws_and_match/08_oberflaeche/01_benutzerkonten.sql` und `02_admin_konto.sql` angelegt und nur
+dem Entwicklungsteam bekannt. Eine Sitzung endet nach 20 Minuten ohne Aktivität. Eine Sperre nach
+falschen Passwörtern gibt es noch nicht (Abschnitt 12).
+
+Für eine Produktiv-/Azure-Installation verbindet sich die Oberfläche nicht mehr als `root`,
+sondern über einen dedizierten, eingeschränkten Benutzer, den
+`paws_and_match/08_oberflaeche/03_anwendungsbenutzer_anlegen.sql` anlegt (siehe Abschnitt 3 und
+`docs/architecture-review.md` P0-1) - Details und die vollständige Rechteliste stehen als
+Kommentar in diesem Skript.
 
 ### Starten
 
