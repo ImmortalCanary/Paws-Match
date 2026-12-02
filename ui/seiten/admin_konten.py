@@ -133,6 +133,54 @@ def _organisation() -> None:
         interessenten,
         ["id", "pseudonym", "email", "bezirk", "aktiv", "bewerbungen", "vorschlaege"],
     )
+    _interessent_loeschen(interessenten)
+
+
+def _interessent_loeschen(interessenten: list[dict]) -> None:
+    """Admin löscht ein Interessentenprofil (sp_interessent_loeschen).
+
+    Ohne Bewerbungen wird das Profil gelöscht, mit Bewerbungen anonymisiert
+    (Historie bleibt erhalten). Bestätigung durch Eintippen der E-Mail,
+    gleiche Sicherheitslogik wie bei „Tier endgültig löschen“.
+    """
+    if not interessenten:
+        return
+
+    st.divider()
+    st.subheader("Interessentenprofil löschen")
+    st.caption(
+        "Ohne Bewerbungen wird das Profil gelöscht, mit Bewerbungen anonymisiert "
+        "(Historie bleibt erhalten). Zur Bestätigung die E-Mail-Adresse des "
+        "Profils eintippen."
+    )
+
+    profil_id = st.selectbox(
+        "Profil",
+        [p["id"] for p in interessenten],
+        format_func=lambda i: next(
+            f"{p['pseudonym']} ({p['email']})" for p in interessenten if p["id"] == i
+        ),
+    )
+    gewaehlt = next(p for p in interessenten if p["id"] == profil_id)
+    bestaetigung = st.text_input(
+        "E-Mail des Profils eintippen zum Bestätigen", key="profil_loeschen_bestaetigung"
+    )
+    if st.button("Profil löschen", type="primary", disabled=not bestaetigung):
+        if bestaetigung.strip().lower() != str(gewaehlt["email"]).strip().lower():
+            st.error("Bestätigung stimmt nicht mit der E-Mail des Profils überein.")
+            return
+        try:
+            ergebnis = queries.interessent_loeschen(profil_id)
+        except db.DatenbankFehler as fehler:
+            bausteine.fehler_anzeigen(fehler)
+        else:
+            if ergebnis == "anonymisiert":
+                bausteine.flash_setzen(
+                    "Profil anonymisiert (Bewerbungshistorie bleibt erhalten)."
+                )
+            else:
+                bausteine.flash_setzen("Profil gelöscht.")
+            st.rerun()
 
 
 def _kataloge() -> None:
