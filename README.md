@@ -60,11 +60,11 @@ nachvollziehbaren Matching können die Mitarbeitenden gezielt die richtigen Leut
 
 | Kennzahl | Wert |
 |---|---|
-| Tabellen | 40 (39 im Kerninstall + `benutzerkonto` aus dem UI-Setup) |
+| Tabellen | 41 (40 im Kerninstall + `benutzerkonto` aus dem UI-Setup) |
 | Views (Sichten) | 7 |
-| Gespeicherte Prozeduren | 13 (11 Fachprozeduren + 2 Testhilfen) |
+| Gespeicherte Prozeduren | 14 (12 Fachprozeduren + 2 Testhilfen) |
 | Gespeicherte Funktionen | 5 |
-| Trigger | 16 |
+| Trigger | 21 |
 | Harte Kriterien | 19 |
 | Gewichtete Score-Kategorien | 11 |
 | Orte | Berlin + 30 vorbereitete Brandenburger Gemeinden, 42 Bezirke/Gemeindemittelpunkte und 96 Berliner Ortsteile |
@@ -100,12 +100,12 @@ paws_and_match/
   08_oberflaeche/            <- optional: Anmeldekonten für die Oberfläche
 ```
 
-**Datenbankinstallation:** Die 28 SQL-Dateien aus der Tabelle unten in genau dieser Reihenfolge
+**Datenbankinstallation:** Die 29 SQL-Dateien aus der Tabelle unten in genau dieser Reihenfolge
 in **einer** Sitzung ausführen (MySQL Workbench oder `mysql`-Konsole, Zeichensatz UTF-8).
 Man braucht MySQL 8.0.16 oder neuer (wegen CHECK-Constraints, CTEs und `JSON_TABLE`); Zielversion
 und Testsystem ist MySQL 8.4.13. Für die drei UI-Rollen Interessent, Mitarbeitende und
-Administration folgt anschließend als Schritt 29 das Benutzerkonten-Skript (Mitarbeiterkonten)
-und optional als Schritt 30 das Adminkonto-Skript (siehe unten und Abschnitt 16).
+Administration folgt anschließend als Schritt 30 das Benutzerkonten-Skript (Mitarbeiterkonten)
+und optional als Schritt 31 das Adminkonto-Skript (siehe unten und Abschnitt 16).
 
 **Nicht-destruktiv:** Schritt 1 (`CREATE DATABASE IF NOT EXISTS`) legt die Datenbank `paws_match`
 nur an, falls sie noch nicht existiert, und löscht dabei nie vorhandene Daten. Dadurch ist die
@@ -142,35 +142,43 @@ Schritt 1 bewusst von Hand ausgeführt werden, und genau das übernimmt
 | 20 | `05_prozeduren/09_termin_status_setzen.sql` | Terminstatus setzen (vorgeschlagen/bestätigt/abgesagt/storniert) |
 | 21 | `05_prozeduren/10_tier_foto_setzen.sql` | Tierfoto hochladen/ersetzen |
 | 22 | `05_prozeduren/11_tier_foto_loeschen.sql` | Tierfoto löschen |
-| 23 | `06_ausgabe/01_matching_ausgabe.sql` | Ergebnisübersicht für Profil 17 |
-| 24 | `07_tests/00_testdaten_infrastruktur.sql` | Hilfsprozeduren für synthetische Last-/Testdaten (`sp_testdaten_generieren`/`_aufraeumen`) |
-| 25 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
-| 26 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
-| 27 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
-| 28 | `07_tests/04_extrem_tests.sql` | 181 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score, Robustheit, AP7-Plausibilitätsgrenzen) |
-| 29 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten |
-| 30 | `08_oberflaeche/02_admin_konto.sql` | optional, nur für die Oberfläche: 1 Adminkonto (auf einer künftigen öffentlichen Instanz bewusst ausgelassen, siehe unten) |
+| 23 | `05_prozeduren/12_termine_statuslogik.sql` | Trigger, die veraltete offene Termine automatisch `storniert` setzen (abgelehnte/zurückgezogene Bewerbung, beendete Vermittlung, Tier verstorben/nicht vermittelbar/archiviert), sowie `sp_tier_endgueltig_loeschen` (Tier samt Historie unwiderruflich löschen) |
+| 24 | `06_ausgabe/01_matching_ausgabe.sql` | Ergebnisübersicht für Profil 17 |
+| 25 | `07_tests/00_testdaten_infrastruktur.sql` | Hilfsprozeduren für synthetische Last-/Testdaten (`sp_testdaten_generieren`/`_aufraeumen`) |
+| 26 | `07_tests/01_orts_tests.sql` | 62 Tests zu Orten und Bezirkserkennung |
+| 27 | `07_tests/02_matching_tests.sql` | 56 Tests zum Matching |
+| 28 | `07_tests/03_prozedur_tests.sql` | 114 Tests zu Vorschlägen, Reservierung, Vermittlung, Löschen und Standortberechtigung |
+| 29 | `07_tests/04_extrem_tests.sql` | 181 Rand-/Extremfalltests (Constraints, Trigger, Prozeduren, Matching-Score, Robustheit, AP7-Plausibilitätsgrenzen) |
+| 30 | `08_oberflaeche/01_benutzerkonten.sql` | optional, nur für die Oberfläche: Tabelle `benutzerkonto` mit 10 Mitarbeiter-Demokonten |
+| 31 | `08_oberflaeche/02_admin_konto.sql` | optional, nur für die Oberfläche: 1 Adminkonto (auf einer künftigen öffentlichen Instanz bewusst ausgelassen, siehe unten) |
 
-Schritt 29/30 laufen bewusst **nach** den Tests, die Schritte 1 bis 28 bleiben davon unberührt.
-Weil Schritt 1 nicht mehr destruktiv ist, reicht es, Schritt 29/30 einmalig nach der ersten
+Schritt 30/31 laufen bewusst **nach** den Tests, die Schritte 1 bis 29 bleiben davon unberührt.
+Weil Schritt 1 nicht mehr destruktiv ist, reicht es, Schritt 30/31 einmalig nach der ersten
 Installation auszuführen; nur nach einem bewussten kompletten Neuaufbau (siehe oben,
-`01_grundlage/00_datenbank_zuruecksetzen.sql`) müssen sie erneut laufen. Schritt 30 ist dabei
+`01_grundlage/00_datenbank_zuruecksetzen.sql`) müssen sie erneut laufen. Schritt 31 ist dabei
 bewusst ein eigener, optionaler Schritt: Für eine künftige öffentlich erreichbare Instanz
-(Azure) wird **nur** Schritt 29 ausgeführt, Schritt 30 (Adminkonto `admin@example.org`) bleibt
+(Azure) wird **nur** Schritt 30 ausgeführt, Schritt 31 (Adminkonto `admin@example.org`) bleibt
 dort aus - der Admin-Demozugang soll online nicht automatisch mitgeseedet werden, die
 Mitarbeiter-Demokonten bleiben online nutzbar (Product-Owner-Entscheidung, siehe
 `team/decisions.md` 2026-11-29/2026-12-01 und `docs/architecture-review.md` P0-3/ADR-5). Für
 die lokale Testinstanz und Präsentationen weiterhin bewusst beide Schritte ausführen. Die
-Testskripte (24 bis 28) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
+Testskripte (25 bis 29) prüfen sich selbst und zeigen am Ende eine Zusammenfassung
 (`ALLE ... TESTS BESTANDEN`); Details in [Abschnitt 11](#11-tests).
 
 **Least-Privilege-Anwendungsbenutzer (nicht Teil der nummerierten Reihenfolge):** Für eine
 Produktiv-/Azure-Installation legt `08_oberflaeche/03_anwendungsbenutzer_anlegen.sql` einen
 dedizierten MySQL-Benutzer mit eingeschränkten Rechten an (statt `root`, siehe `ui/.env.example`
 und `docs/architecture-review.md` P0-1) - direkte Tabellenrechte nur auf die Tabellen, auf die
-die Oberfläche nachweislich direkt schreibt, plus `EXECUTE` auf die 11 Fachprozeduren, keine
+die Oberfläche nachweislich direkt schreibt, plus `EXECUTE` auf die 12 Fachprozeduren, keine
 DDL-Rechte. Dieses Skript wird separat/manuell bei der Produktivinstallation ausgeführt, nie als
 Teil der normalen Reihenfolge oder von `scripts/reset_demo.sh`.
+
+**Einmaliges Aufräumen bei einer bereits laufenden Installation (ebenfalls nicht Teil der
+nummerierten Reihenfolge):** `08_oberflaeche/10_termine_bereinigen_einmalig.sql` setzt auf einer
+schon länger laufenden Datenbank nachträglich die offenen Termine auf `storniert`, die vor den
+Triggern aus Schritt 23 entstanden sind (siehe dort). Bei einer frischen Installation braucht es
+dieses Skript nicht, da es dann keine solchen Altdaten gibt; es ist deshalb auch nicht Teil der
+CI. Gefahrlos mehrfach ausführbar.
 
 ---
 
@@ -178,107 +186,104 @@ Teil der normalen Reihenfolge oder von `scripts/reset_demo.sh`.
 
 ### 4.1 Überblick (ER-Diagramm)
 
-Das Diagramm zeigt alle 41 Tabellen und die 56 Fremdschlüsselbeziehungen. Weil das Modell insgesamt 216 Attribute hat, stehen sie in den Diagrammen der einzelnen Gruppen (Abschnitt 4.2 bis 4.8). Wie sich das Modell aus dem ersten Entwurf entwickelt hat, steht in [Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand). Die Kardinalitäten sind aus dem Schema abgeleitet: ein Kreis auf der Elternseite heißt, dass der Verweis optional ist (Fremdschlüssel darf `NULL` sein), und auf der Kindseite bedeutet „null oder ein“ statt „null bis viele“, dass höchstens ein Datensatz verweisen darf (`UNIQUE`).
+Das Diagramm zeigt das vollständige Modell in einer einzigen Ansicht: alle 41 Tabellen, alle
+56 Fremdschlüsselbeziehungen und (bis auf neun reine Auswahllisten-Kataloge) alle Attribute mit
+Schlüsseln (PK/FK/UK) und Optionalität. Die neun Kataloge `tierart`, `charakter`, `beduerfnis`,
+`wohnform`, `tier_groesse`, `pflegeaufwand`, `arbeitsmodell`, `bundesland` und `suchzone`
+bestehen nur aus Name, Rang oder Kürzel und erscheinen darum ohne eigene Attributliste als
+schlichter Knoten; ihre Spalten stehen in Abschnitt 4.3 bzw. 4.8. Wie sich das Modell aus dem
+ersten Entwurf entwickelt hat, steht in
+[Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand). Die
+Kardinalitäten sind aus dem Schema abgeleitet: ein Kreis auf der Elternseite heißt, dass der
+Verweis optional ist (Fremdschlüssel darf `NULL` sein), und auf der Kindseite bedeutet „null
+oder ein“ statt „null bis viele“, dass höchstens ein Datensatz verweisen darf (`UNIQUE`).
+Abkürzungen in den Attributlisten: PK = Primärschlüssel, FK = Fremdschlüssel, UK = eindeutig
+(`UNIQUE`), `optional` = darf `NULL` sein; fehlt beides, ist das Attribut Pflicht und nicht
+eindeutig. `PK, FK` heißt: die Spalte ist gleichzeitig Primär- und Fremdschlüssel (z. B. bei
+1:1-Erweiterungen oder zusammengesetzten Primärschlüsseln von Zuordnungstabellen).
+
+**Kardinalität direkt am Diagramm:** Jede Beziehung ist zusätzlich zur Krähenfuß-Notation
+mit ihrem Typ beschriftet, in Klammern am Ende des Beziehungsnamens:
+
+| Beschriftung | Beziehungstyp | Woran man es erkennt | Beispiel |
+|---|---|---|---|
+| `(1:1)` | eins-zu-eins | eine einzelne Beziehungslinie zwischen zwei Entitäten, auf beiden Seiten endet die Notation auf `\|` (höchstens/genau eine) | `tier \|\|--o\| tier_bild` |
+| `(1:n)` | eins-zu-viele | eine einzelne Beziehungslinie, eine Seite endet auf `\|` (eine), die andere auf `{` (viele) | `standort \|\|--o{ tier` |
+| `(n:m)` | viele-zu-viele | *zwei* `(1:n)`-Beziehungslinien, die beide auf dieselbe Zuordnungstabelle zeigen (deren Primärschlüssel aus genau diesen zwei Fremdschlüsseln besteht) | `interessent \|\|--o{ interessent_tierart` **+** `tierart \|\|--o{ interessent_tierart` |
+
+Jede n:m-Beziehung aus Abschnitt 4.5 erscheint im Diagramm also als Paar von zwei `(n:m)`-markierten
+Linien in dieselbe Zuordnungstabelle — eine echte direkte n:m-Linie zwischen zwei Entitäten gibt es
+im relationalen Modell nicht, sie wird immer über eine eigene Tabelle aufgelöst (siehe Legende
+oben). `||` vs. `|o` am Tabellenende sagt zusätzlich, ob die "Eins"-Seite jeweils Pflicht oder
+optional ist (siehe Erklärung zu Kreis/Strich oben).
 
 ```mermaid
 erDiagram
-    bewerbung |o--o{ benachrichtigung : "betrifft"
-    interessent ||--o{ benachrichtigung : "erhaelt"
-    mitarbeiter |o--o| benutzerkonto : "Login von"
-    interessent ||--o{ bewerbung : "stellt"
-    tier ||--o{ bewerbung : "erhaelt"
-    ort ||--o{ bezirk : "gliedert"
-    bezirk ||--o{ bezirk_alias : "auch genannt"
-    tierart |o--o{ gesundheitsmerkmal : "gilt fuer"
-    arbeitsmodell |o--o{ interessent : "arbeitet im Modell"
-    bezirk |o--o{ interessent : "wohnt in"
-    suchzone |o--o{ interessent : "sucht bis Zone"
-    pflegeaufwand |o--o{ interessent : "akzeptiert bis"
-    wohnform |o--o{ interessent : "wohnt in Form"
-    beduerfnis ||--o{ interessent_beduerfnis : "betrifft"
-    interessent ||--o{ interessent_beduerfnis : "bestaetigt"
-    charakter ||--o{ interessent_charakter : "gewuenscht"
-    interessent ||--o{ interessent_charakter : "wuenscht"
-    tier_groesse ||--o{ interessent_groesse : "gewuenscht"
-    interessent ||--o{ interessent_groesse : "wuenscht"
-    interessent ||--o{ interessent_standort : "bevorzugt"
-    standort ||--o{ interessent_standort : "bevorzugt von"
-    interessent ||--o{ interessent_tierart : "wuenscht"
-    tierart ||--o{ interessent_tierart : "gewuenscht"
-    interessent ||--o{ interessent_tiererfahrung : "hat"
-    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit"
-    matching_kategorie ||--o| matching_gewichtung : "gewichtet"
-    interessent ||--o{ merkliste : "merkt"
-    tier ||--o{ merkliste : "gemerkt"
-    standort ||--o{ mitarbeiter : "beschaeftigt"
-    bundesland ||--o{ ort : "umfasst"
-    suchzone |o--o{ ort : "gruppiert"
-    bezirk |o--o{ standort : "liegt in"
-    ort ||--o{ standort : "Gemeinde von"
-    tierheim ||--o{ standort : "betreibt"
-    bewerbung ||--o{ termin : "hat"
-    mitarbeiter ||--o{ termin : "fuehrt"
-    tier_groesse |o--o{ tier : "Groesse von"
-    pflegeaufwand |o--o{ tier : "Aufwand von"
-    tier_rasse ||--o{ tier : "Rasse von"
-    bewerbung |o--o{ tier : "reserviert fuer"
-    standort ||--o{ tier : "beherbergt"
-    tierart ||--o{ tier : "ist Art von"
-    tier |o--o{ tier_anlage_token : "legt an"
-    beduerfnis ||--o{ tier_beduerfnis : "betrifft"
-    tier ||--o{ tier_beduerfnis : "hat"
-    mitarbeiter |o--o{ tier_bild : "laedt hoch"
-    tier ||--o| tier_bild : "hat Foto"
-    charakter ||--o{ tier_charakter : "beschreibt"
-    tier ||--o{ tier_charakter : "hat"
-    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
-    tier ||--o{ tier_gesundheit : "hat"
-    tierart ||--o{ tier_rasse : "hat Rassen"
-    tierart ||--o| tierart_grenzwert : "begrenzt"
-    bewerbung ||--o| vermittlung : "fuehrt zu"
-    mitarbeiter ||--o{ vermittlung : "schliesst ab"
-    tier ||--o{ vermittlung : "betrifft"
+    bewerbung |o--o{ benachrichtigung : "betrifft (1:n)"
+    interessent ||--o{ benachrichtigung : "erhaelt (1:n)"
+    mitarbeiter |o--o| benutzerkonto : "Login von (1:1)"
+    interessent ||--o{ bewerbung : "stellt (1:n)"
+    tier ||--o{ bewerbung : "erhaelt (1:n)"
+    ort ||--o{ bezirk : "gliedert (1:n)"
+    bezirk ||--o{ bezirk_alias : "auch genannt (1:n)"
+    tierart |o--o{ gesundheitsmerkmal : "gilt fuer (1:n)"
+    arbeitsmodell |o--o{ interessent : "arbeitet im Modell (1:n)"
+    bezirk |o--o{ interessent : "wohnt in (1:n)"
+    suchzone |o--o{ interessent : "sucht bis Zone (1:n)"
+    pflegeaufwand |o--o{ interessent : "akzeptiert bis (1:n)"
+    wohnform |o--o{ interessent : "wohnt in Form (1:n)"
+    beduerfnis ||--o{ interessent_beduerfnis : "betrifft (n:m)"
+    interessent ||--o{ interessent_beduerfnis : "bestaetigt (n:m)"
+    charakter ||--o{ interessent_charakter : "gewuenscht (n:m)"
+    interessent ||--o{ interessent_charakter : "wuenscht (n:m)"
+    tier_groesse ||--o{ interessent_groesse : "gewuenscht (n:m)"
+    interessent ||--o{ interessent_groesse : "wuenscht (n:m)"
+    interessent ||--o{ interessent_standort : "bevorzugt (n:m)"
+    standort ||--o{ interessent_standort : "bevorzugt von (n:m)"
+    interessent ||--o{ interessent_tierart : "wuenscht (n:m)"
+    tierart ||--o{ interessent_tierart : "gewuenscht (n:m)"
+    interessent ||--o{ interessent_tiererfahrung : "hat (n:m)"
+    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit (n:m)"
+    matching_kategorie ||--o| matching_gewichtung : "gewichtet (1:1)"
+    interessent ||--o{ merkliste : "merkt (n:m)"
+    tier ||--o{ merkliste : "gemerkt (n:m)"
+    standort ||--o{ mitarbeiter : "beschaeftigt (1:n)"
+    bundesland ||--o{ ort : "umfasst (1:n)"
+    suchzone |o--o{ ort : "gruppiert (1:n)"
+    bezirk |o--o{ standort : "liegt in (1:n)"
+    ort ||--o{ standort : "Gemeinde von (1:n)"
+    tierheim ||--o{ standort : "betreibt (1:n)"
+    bewerbung ||--o{ termin : "hat (1:n)"
+    mitarbeiter ||--o{ termin : "fuehrt (1:n)"
+    tier_groesse |o--o{ tier : "Groesse von (1:n)"
+    pflegeaufwand |o--o{ tier : "Aufwand von (1:n)"
+    tier_rasse ||--o{ tier : "Rasse von (1:n)"
+    bewerbung |o--o{ tier : "reserviert fuer (1:n)"
+    standort ||--o{ tier : "beherbergt (1:n)"
+    tierart ||--o{ tier : "ist Art von (1:n)"
+    tier |o--o{ tier_anlage_token : "legt an (1:n)"
+    beduerfnis ||--o{ tier_beduerfnis : "betrifft (n:m)"
+    tier ||--o{ tier_beduerfnis : "hat (n:m)"
+    mitarbeiter |o--o{ tier_bild : "laedt hoch (1:n)"
+    tier ||--o| tier_bild : "hat Foto (1:1)"
+    charakter ||--o{ tier_charakter : "beschreibt (n:m)"
+    tier ||--o{ tier_charakter : "hat (n:m)"
+    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft (n:m)"
+    tier ||--o{ tier_gesundheit : "hat (n:m)"
+    tierart ||--o{ tier_rasse : "hat Rassen (1:n)"
+    tierart ||--o| tierart_grenzwert : "begrenzt (1:1)"
+    bewerbung ||--o| vermittlung : "fuehrt zu (1:1)"
+    mitarbeiter ||--o{ vermittlung : "schliesst ab (1:n)"
+    tier ||--o{ vermittlung : "betrifft (1:n)"
 
-    einstellung
-    matching_einstellung
-```
-
-Die 40 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 41. Tabelle
-`benutzerkonto` aus dem optionalen UI-Setup (Schritt 29/30, siehe Abschnitt 16).
-
-| Gruppe | Tabellen | Anzahl |
-|---|---|---|
-| A. Organisation | `tierheim`, `standort`, `mitarbeiter` | 3 |
-| B. Kataloge (Auswahllisten) | `tierart`, `charakter`, `beduerfnis`, `tier_rasse`, `tier_groesse`, `pflegeaufwand`, `gesundheitsmerkmal`, `wohnform`, `arbeitsmodell`, `tierart_grenzwert` | 10 |
-| C. Profile | `tier`, `tier_bild`, `interessent`, `tier_anlage_token` | 4 |
-| D. Zuordnungen (n:m) | `tier_charakter`, `tier_beduerfnis`, `tier_gesundheit`, `interessent_tierart`, `interessent_charakter`, `interessent_beduerfnis`, `interessent_groesse`, `interessent_standort`, `interessent_tiererfahrung` | 9 |
-| E. Ablauf der Vermittlung | `merkliste`, `bewerbung`, `termin`, `vermittlung`, `benachrichtigung` | 5 |
-| F. Einstellungen | `matching_kategorie`, `matching_gewichtung`, `matching_einstellung`, `einstellung` | 4 |
-| G. Orte | `bundesland`, `suchzone`, `ort`, `bezirk`, `bezirk_alias` | 5 |
-| (UI-Setup) | `benutzerkonto` | 1 |
-
-Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
-`BOOLEAN` heißt 1 = ja, 0 = nein, `NULL` = unbekannt.
-
-### 4.2 Gruppe A: Organisation
-
-Zu dieser Gruppe zeigt das Diagramm auch `benutzerkonto`, die 41. Tabelle aus dem optionalen UI-Setup (Schritt 29/30).
-
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    mitarbeiter |o--o| benutzerkonto : "Login von"
-    standort ||--o{ interessent_standort : "bevorzugt von"
-    standort ||--o{ mitarbeiter : "beschaeftigt"
-    bezirk |o--o{ standort : "liegt in"
-    ort ||--o{ standort : "Gemeinde von"
-    tierheim ||--o{ standort : "betreibt"
-    mitarbeiter ||--o{ termin : "fuehrt"
-    standort ||--o{ tier : "beherbergt"
-    mitarbeiter |o--o{ tier_bild : "laedt hoch"
-    mitarbeiter ||--o{ vermittlung : "schliesst ab"
-
+    benachrichtigung {
+        int id PK
+        int interessent_id FK
+        int bewerbung_id FK
+        timestamp erstellt_am
+        varchar nachricht
+        boolean gelesen
+    }
     benutzerkonto {
         int id PK
         varchar email UK
@@ -288,121 +293,33 @@ erDiagram
         boolean aktiv
         datetime angelegt_am
     }
-    mitarbeiter {
+    bewerbung {
         int id PK
-        int standort_id FK
-        varchar name
-        varchar email UK
+        int interessent_id FK
+        int tier_id FK
+        enum status "offen/in_pruefung/abgelehnt/zurueckgezogen/angenommen"
+        timestamp erstellt_am
+        text notiz "optional"
     }
-    standort {
+    bezirk {
         int id PK
-        int tierheim_id FK
-        varchar name
-        enum art "tierheim/auffangstation/katzenhaus/pflegestellen/pflegeverein"
         int ort_id FK
-        int bezirk_id FK
-        varchar strasse "optional"
-        char plz "optional"
+        varchar name
+        varchar schluessel "optional"
+        varchar suchname
         decimal breitengrad "optional"
         decimal laengengrad "optional"
-        varchar quelle_url "optional"
-        date geprueft_am "optional"
-        enum datenstatus "verifiziert/zu_pruefen"
-        int kapazitaet "optional"
     }
-    tierheim {
+    bezirk_alias {
         int id PK
+        int bezirk_id FK
         varchar name
-        varchar email "optional"
-        varchar website "optional"
-        enum datenstatus "verifiziert/zu_pruefen"
-        varchar quelle_url "optional"
-        date geprueft_am "optional"
+        varchar suchname
     }
-```
-
-
-**`tierheim`**: ein Tierschutzverein bzw. Träger
-
-| Spalte | Typ | Bedeutung |
-|---|---|---|
-| id | INT, PK | Nummer |
-| name | VARCHAR | Name der Organisation |
-| email | VARCHAR, nullable | veröffentlichter allgemeiner Kontakt (Format geprüft) |
-| website, quelle_url | VARCHAR | offizielle Website und verwendeter Verzeichnislink |
-| datenstatus, geprueft_am | ENUM, DATE | Herkunftsprüfung; Verzeichnis-Snapshot startet als `zu_pruefen` |
-
-**`standort`**: Gebäude bzw. Filiale eines Tierheims
-
-| Spalte | Typ | Bedeutung |
-|---|---|---|
-| id | INT, PK | Nummer |
-| tierheim_id | FK → tierheim | Träger |
-| name | VARCHAR | Name der Einrichtung oder des Vermittlungsnetzwerks |
-| art | ENUM | Tierheim, Auffangstation, Katzenhaus, Pflegestellen oder Pflegeverein |
-| ort_id | FK → ort | Gemeinde, in der die Einrichtung oder der Verein tätig ist |
-| bezirk_id | FK → bezirk, nullable | Bezirk; bei Pflegestellennetzen nur Bezirksmittelpunkt |
-| strasse, plz | nullable | veröffentlichte Anschrift; keine privaten Vorstandsadressen |
-| breitengrad, laengengrad | nullable | OpenStreetMap-Koordinate, alternativ Bezirksschwerpunkt |
-| kapazitaet | nullable INT > 0 | NULL, wenn keine Kapazität veröffentlicht ist |
-| quelle_url, geprueft_am, datenstatus | VARCHAR/DATE/ENUM | Quelle, Abrufdatum und Prüfstatus des Standorts |
-
-**`mitarbeiter`**: Beschäftigte eines Standorts
-
-| Spalte | Typ | Bedeutung |
-|---|---|---|
-| id | INT, PK | Nummer |
-| standort_id | FK → standort | Arbeitsort (darf nur Tiere dieses Standorts vermitteln) |
-| name, email | VARCHAR | fiktives Demo-Team mit example.org-Adresse |
-
-**`benutzerkonto`** (optional, Schritt 29/30): Anmeldung der Mitarbeitenden und Administration
-
-| Spalte | Typ | Bedeutung |
-|---|---|---|
-| id | INT, PK | Nummer |
-| email | VARCHAR, UQ | Anmeldename (Format geprüft) |
-| passwort_hash | VARCHAR | bcrypt-Hash, nie Klartext |
-| rolle | ENUM | `mitarbeiter` oder `admin` |
-| mitarbeiter_id | FK → mitarbeiter, UQ, optional | Pflicht für Mitarbeiterkonten, bei Admin `NULL` (per CHECK) |
-| aktiv, angelegt_am | BOOLEAN, DATETIME | Konto aktiv, Anlagezeitpunkt |
-
-### 4.3 Gruppe B: Kataloge
-
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    tierart |o--o{ gesundheitsmerkmal : "gilt fuer"
-    arbeitsmodell |o--o{ interessent : "arbeitet im Modell"
-    pflegeaufwand |o--o{ interessent : "akzeptiert bis"
-    wohnform |o--o{ interessent : "wohnt in Form"
-    beduerfnis ||--o{ interessent_beduerfnis : "betrifft"
-    charakter ||--o{ interessent_charakter : "gewuenscht"
-    tier_groesse ||--o{ interessent_groesse : "gewuenscht"
-    tierart ||--o{ interessent_tierart : "gewuenscht"
-    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit"
-    tier_groesse |o--o{ tier : "Groesse von"
-    pflegeaufwand |o--o{ tier : "Aufwand von"
-    tier_rasse ||--o{ tier : "Rasse von"
-    tierart ||--o{ tier : "ist Art von"
-    beduerfnis ||--o{ tier_beduerfnis : "betrifft"
-    charakter ||--o{ tier_charakter : "beschreibt"
-    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
-    tierart ||--o{ tier_rasse : "hat Rassen"
-    tierart ||--o| tierart_grenzwert : "begrenzt"
-
-    arbeitsmodell {
-        int id PK
-        varchar name UK
-        decimal anwesenheit
-    }
-    beduerfnis {
-        int id PK
-        varchar name UK
-    }
-    charakter {
-        int id PK
-        varchar name UK
+    einstellung {
+        varchar schluessel PK
+        int wert
+        varchar beschreibung
     }
     gesundheitsmerkmal {
         int id PK
@@ -411,92 +328,6 @@ erDiagram
         boolean belastend
         int gilt_fuer_tierart_id FK
     }
-    pflegeaufwand {
-        int id PK
-        varchar name UK
-        int rang UK
-    }
-    tier_groesse {
-        int id PK
-        varchar name UK
-        int rang UK
-    }
-    tier_rasse {
-        int id PK
-        int tierart_id FK
-        varchar name
-    }
-    tierart {
-        int id PK
-        varchar name UK
-    }
-    tierart_grenzwert {
-        int tierart_id PK, FK
-        decimal max_gewicht_kg
-        int max_alter_jahre
-    }
-    wohnform {
-        int id PK
-        varchar name UK
-    }
-```
-
-
-| Tabelle | Spalten | Inhalt (Stammdaten) |
-|---|---|---|
-| `tierart` | id, name | Hund, Katze, Kaninchen, Meerschweinchen, Vogel, Reptil, Fisch |
-| `charakter` | id, name | ruhig, verspielt, schüchtern, kontaktfreudig, eigenständig, aktiv, sozial |
-| `beduerfnis` | id, name | 1 tägliche Medikamentengabe, 2 gesicherter Balkon, 3 Vergesellschaftung, 4 Training, 5 Spezialfutter, 6 täglicher Auslauf, 7 ruhiger Haushalt, 8 regelmäßige Pflege |
-| `tier_rasse` | id, tierart_id, name | 73 Rassen je Tierart, auch für Reptilien und Fische (Rasse passt immer zur Tierart des Tieres) |
-| `tier_groesse` | id, name, rang | klein (1), mittel (2), groß (3) |
-| `pflegeaufwand` | id, name, rang | niedrig (1), mittel (2), hoch (3) |
-| `gesundheitsmerkmal` | id, name, beschreibung, belastend, gilt_fuer_tierart_id | chronische Erkrankung, Allergie, Gelenkprobleme, Medikamentengabe, Behinderung (alle `belastend = 1`), geimpft, kastriert (`belastend = 0`); dazu zwei tierartspezifische Merkmale (Häutungsprobleme nur für Reptilien, Wasserqualität-Empfindlichkeit nur für Fische, beide `belastend = 1`). `gilt_fuer_tierart_id` steuert nur, welche Merkmale die Oberfläche je Tierart anbietet (NULL = für alle), ändert aber nichts am Matching. |
-| `wohnform` | id, name | Wohnung, Haus, Reihenhaus, WG, sonstige |
-| `arbeitsmodell` | id, name, anwesenheit | vor Ort (0,25), zu Hause (1,0), hybrid (0,75), wechselnde Zeiten (0,5), keine Erwerbstätigkeit (1,0) |
-| `tierart_grenzwert` | tierart_id, max_gewicht_kg, max_alter_jahre | höchstes plausibles Gewicht/Alter je Tierart (Hund 100 kg/30 J., Katze 15/30, Kaninchen 12/15, Meerschweinchen 5/12, Vogel 5/90, Reptil 60/100, Fisch 25/50); vorläufige Werte, Team-Bestätigung ausstehend (siehe `team/decisions.md`) |
-
-Über den Rang bei Größe und Pflegeaufwand kann man vergleichen, z. B. ob der Pflegeaufwand
-eines Tieres höher ist als das, was jemand leisten möchte. `belastend` bei den
-Gesundheitsmerkmalen trennt echten Mehraufwand (chronische Erkrankung) von reiner
-Dokumentation (geimpft); `anwesenheit` sagt, welchen Anteil des Tages jemand üblicherweise
-zu Hause ist. Beides geht in den Score ein.
-
-### 4.4 Gruppe C: Profile
-
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    interessent ||--o{ benachrichtigung : "erhaelt"
-    interessent ||--o{ bewerbung : "stellt"
-    tier ||--o{ bewerbung : "erhaelt"
-    arbeitsmodell |o--o{ interessent : "arbeitet im Modell"
-    bezirk |o--o{ interessent : "wohnt in"
-    suchzone |o--o{ interessent : "sucht bis Zone"
-    pflegeaufwand |o--o{ interessent : "akzeptiert bis"
-    wohnform |o--o{ interessent : "wohnt in Form"
-    interessent ||--o{ interessent_beduerfnis : "bestaetigt"
-    interessent ||--o{ interessent_charakter : "wuenscht"
-    interessent ||--o{ interessent_groesse : "wuenscht"
-    interessent ||--o{ interessent_standort : "bevorzugt"
-    interessent ||--o{ interessent_tierart : "wuenscht"
-    interessent ||--o{ interessent_tiererfahrung : "hat"
-    interessent ||--o{ merkliste : "merkt"
-    tier ||--o{ merkliste : "gemerkt"
-    tier_groesse |o--o{ tier : "Groesse von"
-    pflegeaufwand |o--o{ tier : "Aufwand von"
-    tier_rasse ||--o{ tier : "Rasse von"
-    bewerbung |o--o{ tier : "reserviert fuer"
-    standort ||--o{ tier : "beherbergt"
-    tierart ||--o{ tier : "ist Art von"
-    tier |o--o{ tier_anlage_token : "legt an"
-    tier ||--o{ tier_beduerfnis : "hat"
-    mitarbeiter |o--o{ tier_bild : "laedt hoch"
-    tier ||--o| tier_bild : "hat Foto"
-    tier ||--o{ tier_charakter : "hat"
-    tier ||--o{ tier_gesundheit : "hat"
-    tier ||--o{ vermittlung : "betrifft"
-
     interessent {
         int id PK
         varchar pseudonym
@@ -529,6 +360,88 @@ erDiagram
         boolean training_bereit "optional"
         boolean tierarzt_bereit "optional"
         int max_pflegeaufwand_id FK
+    }
+    interessent_beduerfnis {
+        int interessent_id PK, FK
+        int beduerfnis_id PK, FK
+        boolean bestaetigt
+    }
+    interessent_charakter {
+        int interessent_id PK, FK
+        int charakter_id PK, FK
+    }
+    interessent_groesse {
+        int interessent_id PK, FK
+        int groesse_id PK, FK
+    }
+    interessent_standort {
+        int interessent_id PK, FK
+        int standort_id PK, FK
+    }
+    interessent_tierart {
+        int interessent_id PK, FK
+        int tierart_id PK, FK
+    }
+    interessent_tiererfahrung {
+        int interessent_id PK, FK
+        int tierart_id PK, FK
+        int erfahrungslevel
+    }
+    matching_einstellung {
+        varchar schluessel PK
+        decimal wert
+        varchar beschreibung
+    }
+    matching_gewichtung {
+        varchar kriterium PK, FK
+        decimal gewicht
+    }
+    matching_kategorie {
+        varchar name PK
+        varchar beschreibung
+    }
+    merkliste {
+        int interessent_id PK, FK
+        int tier_id PK, FK
+        timestamp erstellt_am
+    }
+    mitarbeiter {
+        int id PK
+        int standort_id FK
+        varchar name
+        varchar email UK
+    }
+    ort {
+        int id PK
+        int bundesland_id FK
+        varchar name
+        char ags UK
+        int suchzone_id FK
+        boolean aktiv
+    }
+    standort {
+        int id PK
+        int tierheim_id FK
+        varchar name
+        enum art "tierheim/auffangstation/katzenhaus/pflegestellen/pflegeverein"
+        int ort_id FK
+        int bezirk_id FK
+        varchar strasse "optional"
+        char plz "optional"
+        decimal breitengrad "optional"
+        decimal laengengrad "optional"
+        varchar quelle_url "optional"
+        date geprueft_am "optional"
+        enum datenstatus "verifiziert/zu_pruefen"
+        int kapazitaet "optional"
+    }
+    termin {
+        int id PK
+        int bewerbung_id FK
+        int mitarbeiter_id FK
+        datetime zeitpunkt
+        enum art "gespraech/kennenlernen/nachkontrolle"
+        enum status "vorgeschlagen/bestaetigt/abgesagt/storniert"
     }
     tier {
         int id PK
@@ -564,6 +477,11 @@ erDiagram
         int tier_id FK
         timestamp erstellt_am
     }
+    tier_beduerfnis {
+        int tier_id PK, FK
+        int beduerfnis_id PK, FK
+        varchar hinweis "optional"
+    }
     tier_bild {
         int id PK
         int tier_id FK
@@ -574,8 +492,151 @@ erDiagram
         int hochgeladen_von FK
         datetime hochgeladen_am
     }
+    tier_charakter {
+        int tier_id PK, FK
+        int charakter_id PK, FK
+    }
+    tier_gesundheit {
+        int tier_id PK, FK
+        int gesundheitsmerkmal_id PK, FK
+        boolean bestaetigt
+        date geprueft_am
+        varchar hinweis "optional"
+    }
+    tier_rasse {
+        int id PK
+        int tierart_id FK
+        varchar name
+    }
+    tierart_grenzwert {
+        int tierart_id PK, FK
+        decimal max_gewicht_kg
+        int max_alter_jahre
+    }
+    tierheim {
+        int id PK
+        varchar name
+        varchar email "optional"
+        varchar website "optional"
+        enum datenstatus "verifiziert/zu_pruefen"
+        varchar quelle_url "optional"
+        date geprueft_am "optional"
+    }
+    vermittlung {
+        int id PK
+        int bewerbung_id FK
+        int tier_id FK
+        int mitarbeiter_id FK
+        datetime vermittelt_am
+        datetime beendet_am "optional"
+        enum beendigungsgrund "rueckgabe/verstorben/sonstiges; optional"
+        text notiz "optional"
+        int aktives_tier UK "berechnet"
+    }
 ```
 
+Die 40 Tabellen des Kerninstalls haben wir in sieben Gruppen eingeteilt. Dazu kommt als 41. Tabelle
+`benutzerkonto` aus dem optionalen UI-Setup (Schritt 30/31, siehe Abschnitt 16).
+
+| Gruppe | Tabellen | Anzahl |
+|---|---|---|
+| A. Organisation | `tierheim`, `standort`, `mitarbeiter` | 3 |
+| B. Kataloge (Auswahllisten) | `tierart`, `charakter`, `beduerfnis`, `tier_rasse`, `tier_groesse`, `pflegeaufwand`, `gesundheitsmerkmal`, `wohnform`, `arbeitsmodell`, `tierart_grenzwert` | 10 |
+| C. Profile | `tier`, `tier_bild`, `interessent`, `tier_anlage_token` | 4 |
+| D. Zuordnungen (n:m) | `tier_charakter`, `tier_beduerfnis`, `tier_gesundheit`, `interessent_tierart`, `interessent_charakter`, `interessent_beduerfnis`, `interessent_groesse`, `interessent_standort`, `interessent_tiererfahrung` | 9 |
+| E. Ablauf der Vermittlung | `merkliste`, `bewerbung`, `termin`, `vermittlung`, `benachrichtigung` | 5 |
+| F. Einstellungen | `matching_kategorie`, `matching_gewichtung`, `matching_einstellung`, `einstellung` | 4 |
+| G. Orte | `bundesland`, `suchzone`, `ort`, `bezirk`, `bezirk_alias` | 5 |
+| (UI-Setup) | `benutzerkonto` | 1 |
+
+Abkürzungen: PK = Primärschlüssel, FK = Fremdschlüssel, UQ = eindeutig.
+`BOOLEAN` heißt 1 = ja, 0 = nein, `NULL` = unbekannt.
+
+### 4.2 Gruppe A: Organisation
+
+Zu dieser Gruppe gehört auch `benutzerkonto`, die 41. Tabelle aus dem optionalen UI-Setup
+(Schritt 30/31). Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des
+Gesamtmodells in [Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel,
+FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein).
+
+**`tierheim`**: ein Tierschutzverein bzw. Träger
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| name | VARCHAR | Name der Organisation |
+| email | VARCHAR, nullable | veröffentlichter allgemeiner Kontakt (Format geprüft) |
+| website, quelle_url | VARCHAR | offizielle Website und verwendeter Verzeichnislink |
+| datenstatus, geprueft_am | ENUM, DATE | Herkunftsprüfung; Verzeichnis-Snapshot startet als `zu_pruefen` |
+
+**`standort`**: Gebäude bzw. Filiale eines Tierheims
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| tierheim_id | FK → tierheim | Träger |
+| name | VARCHAR | Name der Einrichtung oder des Vermittlungsnetzwerks |
+| art | ENUM | Tierheim, Auffangstation, Katzenhaus, Pflegestellen oder Pflegeverein |
+| ort_id | FK → ort | Gemeinde, in der die Einrichtung oder der Verein tätig ist |
+| bezirk_id | FK → bezirk, nullable | Bezirk; bei Pflegestellennetzen nur Bezirksmittelpunkt |
+| strasse, plz | nullable | veröffentlichte Anschrift; keine privaten Vorstandsadressen |
+| breitengrad, laengengrad | nullable | OpenStreetMap-Koordinate, alternativ Bezirksschwerpunkt |
+| kapazitaet | nullable INT > 0 | NULL, wenn keine Kapazität veröffentlicht ist |
+| quelle_url, geprueft_am, datenstatus | VARCHAR/DATE/ENUM | Quelle, Abrufdatum und Prüfstatus des Standorts |
+
+**`mitarbeiter`**: Beschäftigte eines Standorts
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| standort_id | FK → standort | Arbeitsort (darf nur Tiere dieses Standorts vermitteln) |
+| name, email | VARCHAR | fiktives Demo-Team mit example.org-Adresse |
+
+**`benutzerkonto`** (optional, Schritt 30/31): Anmeldung der Mitarbeitenden und Administration
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| id | INT, PK | Nummer |
+| email | VARCHAR, UQ | Anmeldename (Format geprüft) |
+| passwort_hash | VARCHAR | bcrypt-Hash, nie Klartext |
+| rolle | ENUM | `mitarbeiter` oder `admin` |
+| mitarbeiter_id | FK → mitarbeiter, UQ, optional | Pflicht für Mitarbeiterkonten, bei Admin `NULL` (per CHECK) |
+| aktiv, angelegt_am | BOOLEAN, DATETIME | Konto aktiv, Anlagezeitpunkt |
+
+### 4.3 Gruppe B: Kataloge
+
+Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des Gesamtmodells in
+[Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig,
+`optional` = darf `NULL` sein). Dort ohne eigene Attributliste (reine Auswahllisten) erscheinen
+`tierart`, `charakter`, `beduerfnis`, `wohnform`, `tier_groesse`, `pflegeaufwand` und
+`arbeitsmodell`; ihre vollständigen Spalten stehen in der folgenden Tabelle. `tier_rasse`,
+`gesundheitsmerkmal` und `tierart_grenzwert` haben Fremdschlüssel bzw. fachlich relevante
+Attribute und sind darum im Gesamtdiagramm bereits mit voller Attributliste enthalten.
+
+| Tabelle | Spalten | Inhalt (Stammdaten) |
+|---|---|---|
+| `tierart` | id, name | Hund, Katze, Kaninchen, Meerschweinchen, Vogel, Reptil, Fisch |
+| `charakter` | id, name | ruhig, verspielt, schüchtern, kontaktfreudig, eigenständig, aktiv, sozial |
+| `beduerfnis` | id, name | 1 tägliche Medikamentengabe, 2 gesicherter Balkon, 3 Vergesellschaftung, 4 Training, 5 Spezialfutter, 6 täglicher Auslauf, 7 ruhiger Haushalt, 8 regelmäßige Pflege |
+| `tier_rasse` | id, tierart_id, name | 73 Rassen je Tierart, auch für Reptilien und Fische (Rasse passt immer zur Tierart des Tieres) |
+| `tier_groesse` | id, name, rang | klein (1), mittel (2), groß (3) |
+| `pflegeaufwand` | id, name, rang | niedrig (1), mittel (2), hoch (3) |
+| `gesundheitsmerkmal` | id, name, beschreibung, belastend, gilt_fuer_tierart_id | chronische Erkrankung, Allergie, Gelenkprobleme, Medikamentengabe, Behinderung (alle `belastend = 1`), geimpft, kastriert (`belastend = 0`); dazu zwei tierartspezifische Merkmale (Häutungsprobleme nur für Reptilien, Wasserqualität-Empfindlichkeit nur für Fische, beide `belastend = 1`). `gilt_fuer_tierart_id` steuert nur, welche Merkmale die Oberfläche je Tierart anbietet (NULL = für alle), ändert aber nichts am Matching. |
+| `wohnform` | id, name | Wohnung, Haus, Reihenhaus, WG, sonstige |
+| `arbeitsmodell` | id, name, anwesenheit | vor Ort (0,25), zu Hause (1,0), hybrid (0,75), wechselnde Zeiten (0,5), keine Erwerbstätigkeit (1,0) |
+| `tierart_grenzwert` | tierart_id, max_gewicht_kg, max_alter_jahre | höchstes plausibles Gewicht/Alter je Tierart (Hund 100 kg/30 J., Katze 15/30, Kaninchen 12/15, Meerschweinchen 5/12, Vogel 5/90, Reptil 60/100, Fisch 25/50); vorläufige Werte, Team-Bestätigung ausstehend (siehe `team/decisions.md`) |
+
+Über den Rang bei Größe und Pflegeaufwand kann man vergleichen, z. B. ob der Pflegeaufwand
+eines Tieres höher ist als das, was jemand leisten möchte. `belastend` bei den
+Gesundheitsmerkmalen trennt echten Mehraufwand (chronische Erkrankung) von reiner
+Dokumentation (geimpft); `anwesenheit` sagt, welchen Anteil des Tages jemand üblicherweise
+zu Hause ist. Beides geht in den Score ein.
+
+### 4.4 Gruppe C: Profile
+
+Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des Gesamtmodells in
+[Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig,
+`optional` = darf `NULL` sein).
 
 **`tier`**: ein Tier im Tierheim und was es von seinem neuen Zuhause braucht
 
@@ -657,73 +718,11 @@ angelegte `tier_id` zurück, statt ein zweites Tier zu erzeugen.
 
 ### 4.5 Gruppe D: Zuordnungen (n:m-Beziehungen)
 
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    beduerfnis ||--o{ interessent_beduerfnis : "betrifft"
-    interessent ||--o{ interessent_beduerfnis : "bestaetigt"
-    charakter ||--o{ interessent_charakter : "gewuenscht"
-    interessent ||--o{ interessent_charakter : "wuenscht"
-    tier_groesse ||--o{ interessent_groesse : "gewuenscht"
-    interessent ||--o{ interessent_groesse : "wuenscht"
-    interessent ||--o{ interessent_standort : "bevorzugt"
-    standort ||--o{ interessent_standort : "bevorzugt von"
-    interessent ||--o{ interessent_tierart : "wuenscht"
-    tierart ||--o{ interessent_tierart : "gewuenscht"
-    interessent ||--o{ interessent_tiererfahrung : "hat"
-    tierart ||--o{ interessent_tiererfahrung : "Erfahrung mit"
-    beduerfnis ||--o{ tier_beduerfnis : "betrifft"
-    tier ||--o{ tier_beduerfnis : "hat"
-    charakter ||--o{ tier_charakter : "beschreibt"
-    tier ||--o{ tier_charakter : "hat"
-    gesundheitsmerkmal ||--o{ tier_gesundheit : "betrifft"
-    tier ||--o{ tier_gesundheit : "hat"
-
-    interessent_beduerfnis {
-        int interessent_id PK, FK
-        int beduerfnis_id PK, FK
-        boolean bestaetigt
-    }
-    interessent_charakter {
-        int interessent_id PK, FK
-        int charakter_id PK, FK
-    }
-    interessent_groesse {
-        int interessent_id PK, FK
-        int groesse_id PK, FK
-    }
-    interessent_standort {
-        int interessent_id PK, FK
-        int standort_id PK, FK
-    }
-    interessent_tierart {
-        int interessent_id PK, FK
-        int tierart_id PK, FK
-    }
-    interessent_tiererfahrung {
-        int interessent_id PK, FK
-        int tierart_id PK, FK
-        int erfahrungslevel
-    }
-    tier_beduerfnis {
-        int tier_id PK, FK
-        int beduerfnis_id PK, FK
-        varchar hinweis "optional"
-    }
-    tier_charakter {
-        int tier_id PK, FK
-        int charakter_id PK, FK
-    }
-    tier_gesundheit {
-        int tier_id PK, FK
-        int gesundheitsmerkmal_id PK, FK
-        boolean bestaetigt
-        date geprueft_am
-        varchar hinweis "optional"
-    }
-```
-
+Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des Gesamtmodells in
+[Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig,
+`optional` = darf `NULL` sein). Jede dieser neun Zuordnungstabellen löst genau eine n:m-Beziehung
+zwischen zwei Entitäten auf; ihr Primärschlüssel ist jeweils die Kombination beider
+Fremdschlüssel (`PK, FK`).
 
 Ein Tier kann mehrere Charakterzüge haben und ein Mensch mehrere Wünsche. Dafür gibt es
 Zuordnungstabellen, deren Primärschlüssel aus beiden IDs besteht.
@@ -745,65 +744,9 @@ Wird ein Tier oder Interessent gelöscht, verschwinden diese Einträge automatis
 
 ### 4.6 Gruppe E: Ablauf der Vermittlung
 
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    bewerbung |o--o{ benachrichtigung : "betrifft"
-    interessent ||--o{ benachrichtigung : "erhaelt"
-    interessent ||--o{ bewerbung : "stellt"
-    tier ||--o{ bewerbung : "erhaelt"
-    interessent ||--o{ merkliste : "merkt"
-    tier ||--o{ merkliste : "gemerkt"
-    bewerbung ||--o{ termin : "hat"
-    mitarbeiter ||--o{ termin : "fuehrt"
-    bewerbung |o--o{ tier : "reserviert fuer"
-    bewerbung ||--o| vermittlung : "fuehrt zu"
-    mitarbeiter ||--o{ vermittlung : "schliesst ab"
-    tier ||--o{ vermittlung : "betrifft"
-
-    benachrichtigung {
-        int id PK
-        int interessent_id FK
-        int bewerbung_id FK
-        timestamp erstellt_am
-        varchar nachricht
-        boolean gelesen
-    }
-    bewerbung {
-        int id PK
-        int interessent_id FK
-        int tier_id FK
-        enum status "offen/in_pruefung/abgelehnt/zurueckgezogen/angenommen"
-        timestamp erstellt_am
-        text notiz "optional"
-    }
-    merkliste {
-        int interessent_id PK, FK
-        int tier_id PK, FK
-        timestamp erstellt_am
-    }
-    termin {
-        int id PK
-        int bewerbung_id FK
-        int mitarbeiter_id FK
-        datetime zeitpunkt
-        enum art "gespraech/kennenlernen/nachkontrolle"
-        enum status "vorgeschlagen/bestaetigt/abgesagt/storniert"
-    }
-    vermittlung {
-        int id PK
-        int bewerbung_id FK
-        int tier_id FK
-        int mitarbeiter_id FK
-        datetime vermittelt_am
-        datetime beendet_am "optional"
-        enum beendigungsgrund "rueckgabe/verstorben/sonstiges; optional"
-        text notiz "optional"
-        int aktives_tier UK "berechnet"
-    }
-```
-
+Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des Gesamtmodells in
+[Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig,
+`optional` = darf `NULL` sein).
 
 | Tabelle | Bedeutung | Wichtige Spalten / Regeln |
 |---|---|---|
@@ -818,32 +761,11 @@ Tiere oder Personen mit Vorgeschichte aus Versehen gelöscht werden.
 
 ### 4.7 Gruppe F: Einstellungen
 
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    matching_kategorie ||--o| matching_gewichtung : "gewichtet"
-
-    einstellung {
-        varchar schluessel PK
-        int wert
-        varchar beschreibung
-    }
-    matching_einstellung {
-        varchar schluessel PK
-        decimal wert
-        varchar beschreibung
-    }
-    matching_gewichtung {
-        varchar kriterium PK, FK
-        decimal gewicht
-    }
-    matching_kategorie {
-        varchar name PK
-        varchar beschreibung
-    }
-```
-
+Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des Gesamtmodells in
+[Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig,
+`optional` = darf `NULL` sein). `einstellung` und `matching_einstellung` haben keine
+Fremdschlüsselbeziehung zu anderen Tabellen, nur `matching_gewichtung` verweist per
+`kriterium` auf `matching_kategorie`.
 
 **`matching_kategorie`**: welche Score-Kategorien es überhaupt gibt (11 Zeilen). Damit steht
 die Anzahl nirgends mehr als Zahl im Code.
@@ -879,54 +801,10 @@ Vermittlung schlägt `sp_vermitteln` automatisch einen Nachkontrolltermin vor.
 
 ### 4.8 Gruppe G: Orte und Bezirkserkennung
 
-Alle Attribute dieser Gruppe (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig, `optional` = darf `NULL` sein; Tabellen ohne Attribute gehören zu einer anderen Gruppe):
-
-```mermaid
-erDiagram
-    ort ||--o{ bezirk : "gliedert"
-    bezirk ||--o{ bezirk_alias : "auch genannt"
-    bezirk |o--o{ interessent : "wohnt in"
-    suchzone |o--o{ interessent : "sucht bis Zone"
-    bundesland ||--o{ ort : "umfasst"
-    suchzone |o--o{ ort : "gruppiert"
-    bezirk |o--o{ standort : "liegt in"
-    ort ||--o{ standort : "Gemeinde von"
-
-    bezirk {
-        int id PK
-        int ort_id FK
-        varchar name
-        varchar schluessel "optional"
-        varchar suchname
-        decimal breitengrad "optional"
-        decimal laengengrad "optional"
-    }
-    bezirk_alias {
-        int id PK
-        int bezirk_id FK
-        varchar name
-        varchar suchname
-    }
-    bundesland {
-        int id PK
-        varchar name UK
-        char kuerzel UK
-    }
-    ort {
-        int id PK
-        int bundesland_id FK
-        varchar name
-        char ags UK
-        int suchzone_id FK
-        boolean aktiv
-    }
-    suchzone {
-        int id PK
-        varchar name UK
-        int reihenfolge UK
-    }
-```
-
+Entitäten, Attribute, Schlüssel und Beziehungen dieser Gruppe sind Teil des Gesamtmodells in
+[Abschnitt 4.1](#41-überblick-er-diagramm) (PK Primärschlüssel, FK Fremdschlüssel, UK eindeutig,
+`optional` = darf `NULL` sein). `bundesland` und `suchzone` sind reine Auswahllisten und
+erscheinen dort ohne eigene Attributliste; ihre Spalten stehen in der folgenden Tabelle.
 
 Ortsangaben speichern wir nicht als Freitext, sondern als Verweis auf einen Eintrag aus einer
 festen Liste (Dropdown). So landen keine Tippfehler oder unterschiedlichen Schreibweisen in
@@ -1022,8 +900,9 @@ erDiagram
     }
 ```
 
-**Aktueller Stand.** Das heutige Modell ist das Diagramm aus Abschnitt 4.1 mit den Attributen aus
-den Gruppen 4.2 bis 4.8.
+**Aktueller Stand.** Das heutige Modell ist das vollständige Diagramm aus Abschnitt 4.1 – alle
+Entitäten, Attribute, Schlüssel, Kardinalitäten und Optionalitäten in einem einzigen Modell; die
+Gruppen 4.2 bis 4.8 erklären es nur noch in Worten.
 
 | Merkmal | Erster Entwurf | Aktueller Stand |
 |---|---|---|
@@ -1392,6 +1271,7 @@ das Paar ist ausgeschlossen (Score 0 %) und beide Gründe werden angezeigt.
 | `sp_vermittlung_beenden` | `CALL sp_vermittlung_beenden(vermittlung_id, mitarbeiter_id, 'rueckgabe', 'Notiz');` | Vermittlung beenden (`rueckgabe`, `verstorben`, `sonstiges`); bei Rückgabe wird das Tier wieder verfügbar |
 | `sp_interessent_loeschen` | `CALL sp_interessent_loeschen(id, @ergebnis);` | `geloescht` oder `anonymisiert` |
 | `sp_tier_loeschen` | `CALL sp_tier_loeschen(tier_id, mitarbeiter_id, ist_admin, @ergebnis);` | `geloescht` (ohne Historie) oder `archiviert` (Status `geloescht`, mit Historie) |
+| `sp_tier_endgueltig_loeschen` | `CALL sp_tier_endgueltig_loeschen(tier_id, mitarbeiter_id, ist_admin, @ergebnis);` | löscht ein Tier unwiderruflich, auch mit vorhandener Historie (Benachrichtigungen, Termine, Vermittlungen und Bewerbungen werden mitgelöscht); Gegenstück zu `sp_tier_loeschen`, das bei Historie nur archiviert |
 | `sp_termin_status_setzen` | `CALL sp_termin_status_setzen(termin_id, 'bestaetigt', mitarbeiter_id, NULL);` | Terminstatus ändern; genau einer von Mitarbeiter/Interessent wird übergeben |
 | `sp_tier_foto_setzen` | `CALL sp_tier_foto_setzen(tier_id, schluessel, content_type, bytes, ist_ki, mitarbeiter_id, ist_admin, @alter_schluessel);` | Foto setzen oder ersetzen, liefert den alten Schlüssel zum Löschen der Datei |
 | `sp_tier_foto_loeschen` | `CALL sp_tier_foto_loeschen(tier_id, mitarbeiter_id, ist_admin, @alter_schluessel);` | Foto entfernen (ohne Foto kein Fehler) |
@@ -1434,6 +1314,9 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 | `trg_tier_gewicht_alter_pruefen_insert` / `_update` | vor Einfügen/Ändern eines Tieres | Gewicht und (aus dem Geburtsdatum berechnetes) Alter innerhalb der tierartspezifischen Grenzen aus `tierart_grenzwert`; Geburtsdatum nicht in der Zukunft |
 | `trg_bezirk_suchname_neu` / `_aendern` | vor Einfügen/Ändern eines Bezirks | Suchname automatisch vereinheitlichen |
 | `trg_bezirk_alias_suchname_neu` / `_aendern` | vor Einfügen/Ändern eines Ortsteils | Suchname automatisch vereinheitlichen |
+| `trg_bewerbung_termine_stornieren` | nach Änderung einer Bewerbung | Bewerbung wird `abgelehnt`/`zurueckgezogen`: noch offene Termine dieser Bewerbung automatisch `storniert` |
+| `trg_vermittlung_beendet_termine_stornieren` | nach Änderung einer Vermittlung | Vermittlung wird beendet: noch offene Termine der zugehörigen Bewerbung automatisch `storniert` |
+| `trg_tier_inaktiv_termine_stornieren` | nach Änderung eines Tieres | Tier wird `verstorben`/`nicht_vermittelbar`/`geloescht`: noch offene Termine aller Bewerbungen dieses Tieres automatisch `storniert` |
 
 ### Beispielausgabe
 
@@ -1475,6 +1358,7 @@ Matching-Kategorie braucht ein Gewicht und zusammen müssen sie 100 ergeben“.
 | Interessent mit Bewerbungen | wird anonymisiert: Name und E-Mail ersetzt, Profildaten geleert, offene Bewerbungen zurückgezogen. Die Historie bleibt für das Tierheim erhalten |
 | Tier ohne Vorgeschichte | wird hart gelöscht (`sp_tier_loeschen` meldet `geloescht`), Charakter/Bedürfnisse/Merkliste werden mitgelöscht |
 | Tier mit Bewerbungen/Vermittlungen | wird archiviert (`sp_tier_loeschen` meldet `archiviert`): der Datensatz bleibt mit Status `geloescht` stehen, damit Bewerbung und Vermittlung ihre Fremdschlüssel behalten. Eine vorhandene Reservierung wird dabei freigegeben. Ein direktes `DELETE` auf ein Tier mit Historie wird weiter vom Fremdschlüssel verhindert. |
+| Tier mit Historie, **bewusst endgültig** gelöscht | `sp_tier_endgueltig_loeschen` durchbricht den Historienschutz gezielt: löscht Benachrichtigungen, Termine, Vermittlungen und Bewerbungen des Tieres und danach das Tier selbst (Charakter/Bedürfnisse/Gesundheit/Merkliste/Foto per Cascade). Gegenstück zu `sp_tier_loeschen`, das bei Historie nur archiviert - hier entscheidet der Aufrufer ausdrücklich für den vollständigen, unwiderruflichen Verlust der Historie. |
 
 ---
 
@@ -1711,9 +1595,10 @@ die Erkennungsfunktion übersetzt Freitext aus anderen Quellen in die Liste.
 - Getestet ist nur MySQL 8.4.13, die Kompatibilität mit 8.0.16 bis 8.3 ist nicht geprüft.
 - Anmeldung: Es gibt keine Sperre nach falschen Passwörtern. Fünf falsche Eingaben verhalten sich
   wie eine. Für die lokale Demo ist das als Demo-Limit vorgesehen, für einen öffentlichen Betrieb
-  nicht (offene Entscheidung in `team/decisions.md`, ebenso die Hosting-Empfehlung in
-  [docs/architecture-review.md](docs/architecture-review.md), die vor einer Veröffentlichung sechs
-  Maßnahmen nennt).
+  nicht (offene Entscheidung in `team/decisions.md`). Von den sechs Maßnahmen, die
+  [docs/architecture-review.md](docs/architecture-review.md) vor einer Veröffentlichung nennt,
+  sind inzwischen fünf umgesetzt (siehe [Abschnitt 13.7](#137-hostingserver)); diese
+  Anmeldesperre ist die einzige noch offene.
 
 **Ausblick**
 - echte Tier- und Interessentendaten aus einer externen Quelle anbinden
@@ -1741,13 +1626,13 @@ stehen (13.2 bis 13.17). Alle Zahlen stammen aus dem Code bzw. aus der laufenden
 | 3 | Use Cases | vier Rollen, vier Ziele | [13.2](#132-motivation-und-use-cases) |
 | 4 | Weg zum Ziel | von der ersten Matching-Abfrage zur Plattform in gut zehn Tagen | [13.3](#133-weg-zum-ziel) |
 | 5 | Blueprints | Pläne und Entwürfe vor der Umsetzung | [13.4](#134-blueprints-und-gesamtkomplexität) |
-| 6 | Gesamtkomplexität | 41 Tabellen, 18 Trigger, 554 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
-| 7 | ER-Modell | 41 Tabellen in 7 Gruppen, alle Attribute je Gruppe, Vergleich mit dem ersten Entwurf | Abschnitt 4.1 bis 4.9 |
+| 6 | Gesamtkomplexität | 41 Tabellen, 21 Trigger, 554 Tests | [13.4](#134-blueprints-und-gesamtkomplexität) |
+| 7 | ER-Modell | alle 41 Tabellen, Attribute, Schlüssel und Kardinalitäten (1:1/1:n/n:m) in einem Diagramm, Vergleich mit dem ersten Entwurf | Abschnitt 4.1 bis 4.9 |
 | 8 | Sequenzdiagramm | vom Profil bis zur Nachkontrolle | [13.5](#135-sequenzdiagramm) |
 | 9 | SQL | was SQL hier leistet, über reines Abfragen hinaus | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
 | 10 | Code-Beispiele | View, Formel, Trigger, generierte Spalte, Python-Anbindung | [13.9](#139-code-beispiele) |
 | 11 | Architektur | dünne Oberfläche, alle Regeln in SQL | [13.6](#136-architektur) |
-| 12 | Hosting/Server | lokal heute, Azure als geprüfte Empfehlung | [13.7](#137-hostingserver) |
+| 12 | Hosting/Server | lokal heute, Azure-Deployment als IaC/CI-CD vorbereitet, noch nicht live ausgerollt | [13.7](#137-hostingserver) |
 | 13 | technische Umsetzung | Stack, Installation, Konventionen | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
 | 14 | Datenbankintegration | Pool, Prozeduraufrufe, Fehlerübersetzung | [13.8](#138-sql-technische-umsetzung-und-datenbankintegration) |
 | 15 | Matching-Algorithmus | drei Stufen: Türsteher, Benotung, Empfehlung | Abschnitt 6 und 7 |
@@ -1781,7 +1666,7 @@ Angaben werden nicht geraten („Prüfung offen“), und alle Regeln liegen in S
 
 ### 13.3 Weg zum Ziel
 
-Das Projekt entstand in Etappen (73 Commits bis zum 2026-11-29):
+Das Projekt entstand in Etappen (108 Commits bis zum 2026-12-01):
 
 | Datum | Meilenstein |
 |---|---|
@@ -1794,6 +1679,7 @@ Das Projekt entstand in Etappen (73 Commits bis zum 2026-11-29):
 | 28.11. | Termine mit Status, Nachkontrolle, Benachrichtigungen, Tierstatus `verstorben`, Reptilien und Fische |
 | 29.11. | neue Oberfläche, Architektur- und Hosting-Review, Tierfotos und Bildverwaltung, Extrem- und Lasttestkampagne |
 | 30.11. | Dokumentation vereinheitlicht |
+| 01.12. | Azure-Deployment-Infrastruktur (CI/CD-Pipeline, Container App), Least-Privilege-Datenbankbenutzer und entschärfte Installation, automatische Terminstornierung und endgültiges Löschen von Tieren, Rassen-/Plausibilitätsgrenzen-Korrekturen, Demozugangsdaten abgesichert |
 
 Wie stark sich dabei das Datenmodell verändert hat, zeigt der Vergleich in [Abschnitt 4.9](#49-entwicklung-des-er-modells-erster-entwurf-und-aktueller-stand).
 
@@ -1816,10 +1702,10 @@ dokumentiert in `team/tasks.md`.
 | Bereich | Umfang |
 |---|---|
 | Datenmodell | 41 Tabellen mit 285 Spalten, 56 Fremdschlüsseln, 79 CHECK- und 30 UNIQUE-Constraints |
-| Datenbanklogik | 7 Views, 13 Prozeduren (11 fachliche), 5 Funktionen, 18 Trigger |
+| Datenbanklogik | 7 Views, 14 Prozeduren (12 fachliche), 5 Funktionen, 21 Trigger |
 | Matching | 19 harte Kriterien, 11 gewichtete Kategorien, 2.320 bewertete Paare in der Demo |
-| SQL-Code | 29 Dateien, rund 6.800 Zeilen (davon rund 3.200 Testcode) |
-| Oberfläche | 15 Seiten, rund 5.700 Zeilen Python, vier Rollen |
+| SQL-Code | 31 Dateien (nummerierte Installationsreihenfolge), rund 7.050 Zeilen (davon rund 3.300 Testcode) |
+| Oberfläche | 16 Seiten, rund 6.080 Zeilen Python, vier Rollen |
 | Tests | 413 SQL- und 141 pytest-Tests, alle bestanden |
 | Daten | 116 Tiere, 20 Interessenten, 39 Organisationen, 33 Standorte, 73 Rassen, 58 Fotos |
 
@@ -1890,30 +1776,45 @@ bestätigt. Wer nur die Oberfläche ersetzt, behält alle Regeln.
 
 ### 13.7 Hosting/Server
 
-**Heute:** alles läuft lokal. Datenbank: portables MySQL 8.4.13 (Port 3399), Oberfläche:
-`streamlit run ui/app.py` auf Port 8501. Ein öffentliches Hosting ist **nicht umgesetzt**, nur
-geprüft und geplant.
+**Heute:** Im normalen Projektbetrieb läuft alles lokal. Datenbank: portables MySQL 8.4.13
+(Port 3399), Oberfläche: `streamlit run ui/app.py` auf Port 8501. Ein öffentliches Hosting ist
+mittlerweile als Code vollständig vorbereitet (siehe unten), aber noch **nicht tatsächlich
+ausgerollt**: Die Azure-Ressourcen müssen von einem Menschen mit eigenem Azure-Zugang einmalig
+angelegt werden ([docs/deployment.md](docs/deployment.md)) - das darf kein Agent automatisch
+auslösen (`CLAUDE.md`: "automatische Deployments" bleiben ausgeschlossen).
 
-**Empfehlung des Reviews:** Azure Container Apps für die Streamlit-App plus Azure Database for
-MySQL Flexible Server (Azure for Students). Gründe: einzige geprüfte Option mit offiziell
-bestätigter MySQL-8.4-Kompatibilität für Prozeduren, Trigger und `utf8mb4_0900_ai_ci`, und
-WebSocket-Unterstützung für Streamlit.
+**Empfehlung des Reviews, inzwischen als Infrastruktur-als-Code umgesetzt:** Azure Container
+Apps für die Streamlit-App plus Azure Database for MySQL Flexible Server (Azure for Students),
+provisioniert über [infra/main.bicep](infra/main.bicep). Gründe: einzige geprüfte Option mit
+offiziell bestätigter MySQL-8.4-Kompatibilität für Prozeduren, Trigger und
+`utf8mb4_0900_ai_ci`, und WebSocket-Unterstützung für Streamlit.
 
 | Option | Einschätzung |
 |---|---|
-| Azure Container Apps + MySQL Flexible Server | empfohlen, Studentenguthaben, Betriebsaufwand mittel |
+| Azure Container Apps + MySQL Flexible Server | umgesetzt (IaC + CI/CD), Studentenguthaben, Betriebsaufwand mittel |
 | Railway | gültige Rückfalloption, niedriger Aufwand, ca. 5 US-Dollar im Monat |
 | Render | scheidet aus, kein verwaltetes MySQL |
 | Hetzner VPS | größte Kontrolle, aber höchster Betriebsaufwand |
 
-**Vor einer öffentlichen Bereitstellung nötig (sechs P0-Maßnahmen):** eigener
-eingeschränkter DB-Benutzer statt `root` ohne Passwort, TLS-Verbindung, Admin-Demozugang auf
-der öffentlichen Instanz abschalten, das zerstörende Installationsskript entschärfen, CI so
-bauen, dass übersprungene Tests nicht als Erfolg zählen, und ein Transparenzhinweis zur
-vereinfachten Anmeldung (dieser ist bereits auf der Startseite umgesetzt). Geplant ist außerdem
-eine Pipeline mit drei Stufen (Test, Build, Deploy mit manueller Freigabe) in GitHub Actions.
-Die Tierfotos sollen in Azure Blob Storage liegen. Dieser Pfad ist im Code vorhanden, aber
-mangels Storage-Account ungetestet.
+**Die sechs P0-Maßnahmen vor einer öffentlichen Bereitstellung sind inzwischen alle umgesetzt:**
+ein eigener eingeschränkter DB-Benutzer statt `root` (`08_oberflaeche/03_anwendungsbenutzer_anlegen.sql`),
+eine TLS-Verbindung zur Azure-MySQL-Instanz, der Admin-Demozugang bleibt auf einer öffentlichen
+Instanz bewusst aus (Schritt 31 wird dort nicht ausgeführt, siehe Abschnitt 3), das
+Installationsskript ist nicht mehr destruktiv (`CREATE DATABASE IF NOT EXISTS` statt `DROP`),
+die CI bricht ab, wenn pytest-Tests übersprungen werden statt zu laufen (P0-5-Prüfschritt in
+`.github/workflows/ci-cd.yml`), und ein Transparenzhinweis zur vereinfachten Anmeldung steht auf
+der Startseite.
+
+**CI/CD-Pipeline (`.github/workflows/ci-cd.yml`):** dreistufig, wie geplant - `test` (SQL- und
+pytest-Suite gegen eine frische MySQL-Instanz, bricht bei übersprungenen Tests ab), `build`
+(Docker-Image bauen und in die Azure Container Registry pushen, nur auf `main`) und `deploy`
+(Container App auf das neue Image aktualisieren, über ein GitHub Environment `production` mit
+manueller Freigabe). Die Infrastruktur selbst (Container Apps Environment, MySQL Flexible
+Server, Container Registry, Storage Account für Tierfotos) liegt vollständig in
+`infra/main.bicep`. Weil noch keine Azure-Ressourcen tatsächlich angelegt wurden, ist der
+`deploy`-Schritt der Pipeline und der Blob-Storage-Pfad für Tierfotos (`BILDSPEICHER_BACKEND=azure`)
+bislang nur gegen die Infrastruktur-Definition geprüft, nicht gegen eine echte Azure-Instanz
+getestet.
 
 ### 13.8 SQL, technische Umsetzung und Datenbankintegration
 
@@ -1921,8 +1822,8 @@ mangels Storage-Account ungetestet.
 - **Views als Pipeline:** drei aufeinander aufbauende Stufen, jede Regel genau einmal.
 - **Constraints:** 79 CHECK-Regeln, 56 Fremdschlüssel; ungültige Werte werden gar nicht erst
   gespeichert.
-- **Trigger:** 18 Trigger setzen Geschäftsregeln durch, auch gegen direkte Schreibzugriffe
-  (z. B. Standortberechtigung, fail-closed).
+- **Trigger:** 21 Trigger setzen Geschäftsregeln durch, auch gegen direkte Schreibzugriffe
+  (z. B. Standortberechtigung, fail-closed; automatisches Stornieren veralteter Termine).
 - **Generierte Spalte + UNIQUE:** `vermittlung.aktives_tier` stellt sicher, dass ein Tier nur eine
   aktive Vermittlung hat, ohne dass Code etwas prüfen muss.
 - **Transaktionen und Sperren:** `START TRANSACTION`, `SELECT ... FOR UPDATE` in fester
@@ -1941,7 +1842,7 @@ mangels Storage-Account ungetestet.
 | Oberfläche | Python mit Streamlit, `mysql-connector-python`, `bcrypt`, `pandas`, `altair` |
 | Bilder | `Pillow` zur Inhaltsprüfung, Speicher lokal oder Azure Blob Storage |
 | Tests | SQL-Skripte mit `test_ergebnis`-Tabelle, `pytest` |
-| Installation | 28 nummerierte Skripte, beliebig oft wiederholbar (Schritt 1 legt die Datenbank neu an) |
+| Installation | 29 nummerierte Skripte, beliebig oft wiederholbar (Schritt 1 legt die Datenbank neu an) |
 | Konvention | Bezeichner, Kommentare und Meldungen in SQL ohne Umlaute (`ae/oe/ue/ss`), Umlaute nur in der Oberfläche |
 
 **Datenbankintegration:** `ui/db.py` hält einen Verbindungspool (5 Verbindungen, UTF-8,
@@ -2245,8 +2146,9 @@ Abschnitt 8):
 Bewusst nicht umgesetzt (Details: `team/roadmap.md` und Abschnitt 12):
 - **Performance:** Vorfilter oder Materialisierung vor dem `CROSS JOIN`, `LIMIT` und Seitenaufteilung
   bei den Vorschlagsprozeduren
-- **Hosting:** Azure-Bereitstellung mit Container, Pipeline in drei Stufen und Backup-Konzept
-- **Sicherheit:** Sperre nach falschen Anmeldeversuchen, eigener DB-Benutzer statt `root`
+- **Hosting:** Azure-Bereitstellung tatsächlich ausrollen (IaC und Pipeline sind fertig, siehe
+  Abschnitt 13.7), dazu ein Backup-Konzept
+- **Sicherheit:** Sperre nach falschen Anmeldeversuchen
 - **Matching:** weitere Festwerte (Basis 0,5, 8-Stunden-Referenz, Levenshtein-Schwellen) in
   `matching_einstellung`, Rasse und Wohnform als Score-Kriterium prüfen
 - **Betrieb:** automatisch ablaufende Reservierungen
@@ -2290,7 +2192,7 @@ Bewusst nicht umgesetzt (Details: `team/roadmap.md` und Abschnitt 12):
 ### 13.17 Live-Demo
 
 **Vorbereitung (Checkliste):**
-1. MySQL läuft, Datenbank frisch installiert: Schritte 1 bis 28 aus Abschnitt 3. Nur so stimmen
+1. MySQL läuft, Datenbank frisch installiert: Schritte 1 bis 29 aus Abschnitt 3. Nur so stimmen
    die genannten Zahlen.
 2. `ui/.env` ist gesetzt, Demofotos sind bereitgestellt (`scripts/bilder_seed.py`).
 3. Oberfläche starten: `.venv/Scripts/python.exe -m streamlit run ui/app.py`, dann
@@ -2332,7 +2234,7 @@ SELECT fn_bezirk_id('Neuköln', NULL), fn_bezirk_id('Prenzlauer Berg', NULL); --
 Dazu die Abfragen aus 13.11 (Verteilung, Spitzenreiter, Vorschläge je Tierart).
 
 **Abschluss:** Teil A ändert Demodaten (Termin, Reservierung, Vermittlung) und damit die
-Kennzahlen. Danach die Datenbank mit den Schritten 1 bis 28 neu installieren, damit alle
+Kennzahlen. Danach die Datenbank mit den Schritten 1 bis 29 neu installieren, damit alle
 dokumentierten Zahlen wieder stimmen. Die Bilddateien bleiben erhalten.
 
 ---
@@ -2608,7 +2510,7 @@ geprüft wird in jedem Fall erst in der Datenbank (Trigger/FK).
 |---|---|---|
 | Besucher | kein Login nötig | Startseite mit dem Konzept, Tiergalerie, Tierdetail |
 | Interessent | nur E-Mail-Adresse (kein Passwort) | zusätzlich: Meine Matches mit Begründung, Mein Profil (Fragebogen), Meine Bewerbungen, Merkliste, Meine Benachrichtigungen |
-| Mitarbeitende | E-Mail und Passwort | Übersicht des eigenen Standorts, Tiere verwalten (anlegen, bearbeiten, löschen/archivieren, Fotos), Bewerbungen und Vermittlung (Termine, Reservieren, Vermitteln, Beenden) |
+| Mitarbeitende | E-Mail und Passwort | Übersicht des eigenen Standorts, Tiere verwalten (anlegen, bearbeiten, löschen/archivieren, Fotos, endgültig löschen auch mit Historie), Archiv (archivierte Tiere mit Vorgeschichte einsehen), Bewerbungen und Vermittlung (Termine, Reservieren, Vermitteln, Beenden) |
 | Administration | E-Mail und Passwort | alles, dazu Matching-Einstellungen (Gewichte, Mindestscore), Auswertung sowie Konten und Stammdaten |
 
 Interessenten kommen ausdrücklich **nicht** in den internen Bereich, Mitarbeitende **nicht**
@@ -2645,18 +2547,18 @@ Datenbank per Trigger (Abschnitt 5), die Oberfläche allein wäre dafür nicht g
 
 ### Anmeldung
 
-Die Datenbank kannte ursprünglich keine Passwörter. Dafür gibt es als Schritt 29 das Skript
+Die Datenbank kannte ursprünglich keine Passwörter. Dafür gibt es als Schritt 30 das Skript
 `paws_and_match/08_oberflaeche/01_benutzerkonten.sql`: eine Tabelle `benutzerkonto`
 (E-Mail, bcrypt-Hash, Rolle `mitarbeiter` oder `admin`, Verweis auf `mitarbeiter`) und je ein
 Demokonto pro Mitarbeiter (10). Das Adminkonto liegt seit der Azure-Deployment-Vorbereitung
-(P0-3) in einem eigenen, optionalen Schritt 30
+(P0-3) in einem eigenen, optionalen Schritt 31
 (`paws_and_match/08_oberflaeche/02_admin_konto.sql`): lokal/für Präsentationen weiterhin
 zusätzlich ausgeführt, auf einer künftigen öffentlich erreichbaren Instanz aber bewusst
 ausgelassen, damit dort niemand ungeprüft als Admin Matching-Gewichte/Mindestscore ändern kann
 (Mitarbeiter-Demokonten bleiben online nutzbar). Ein CHECK stellt sicher, dass Admins an keinem
 Standort hängen und Mitarbeiterkonten immer an einem. Beide Skripte laufen **nach** den
-Testskripten, die Schritte 1 bis 28 bleiben also unberührt. Weil Schritt 1 nicht mehr
-destruktiv ist, müssen Schritt 29/30 nur nach einem bewusst herbeigeführten kompletten Neuaufbau
+Testskripten, die Schritte 1 bis 29 bleiben also unberührt. Weil Schritt 1 nicht mehr
+destruktiv ist, müssen Schritt 30/31 nur nach einem bewusst herbeigeführten kompletten Neuaufbau
 erneut ausgeführt werden (Abschnitt 3). Interessenten melden sich nur mit ihrer E-Mail-Adresse
 an (Demoprofile `profil1@example.org` bis `profil20@example.org`).
 
